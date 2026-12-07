@@ -31,6 +31,24 @@ swift test
 
 リモート、認証、LFS はこのコマンドでは確認しない。LFS を Linux で自動確認するときは、公式の lfs-test-server を使う。そのテストはまだない。
 
+### CI
+
+上のコマンドを、pull request と `main` への push のたびに GitHub Actions で実行する。ワークフローは [`.github/workflows/iosgitcore.yml`](../.github/workflows/iosgitcore.yml)。
+
+使う環境:
+
+- ランナーは `ubuntu-24.04`。
+- コンテナは公式イメージ `swift:6.4.3-noble`（Ubuntu 24.04 上の Swift 6.4.3）。`swift-actions/setup-swift` は使わない。
+
+手順:
+
+1. `apt-get update` を実行し、`zlib1g-dev`、`libssl-dev`、`pkg-config`、`ca-certificates` を入れる。コンテナは root で動くので `sudo` は付けない。公式イメージには git、`pkg-config`、`zlib1g-dev` が既に入っている。`libssl-dev` は GitKit が OpenSSL を `dlopen` するためにここで入れる。
+2. リポジトリをチェックアウトする。
+3. `Packages/IOSGitCore` で `swift build` を実行する。
+4. 同じディレクトリで `swift test` を実行する。
+
+通るのは「コマンド」にある init → add → commit → log の 1 本。lfs-test-server は起動しない。
+
 ## iPad で手で確認する項目
 
 Xcode でアプリをビルドし、iPadOS 26 の実機で見る。シミュレータだけではファイルアプリ連携とバックグラウンド転送は足りない。
@@ -51,4 +69,4 @@ Xcode でアプリをビルドし、iPadOS 26 の実機で見る。シミュレ�
 
 ## この土台で未検証のもの
 
-上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test` だけ。
+上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test` だけ。CI も同じ 2 コマンドを `swift:6.4.3-noble` で実行する。

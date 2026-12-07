@@ -10,6 +10,7 @@ iPad 上で、アプリの Documents の中に作ったフォルダだけを git
 - `docs/verification.md` — Linux での確認方法と、iPad で手で確認する項目。
 - `NOTICE` — libgit2 (GPLv2 + linking exception) と GitKit (MIT) の表記。
 - `Packages/IOSGitCore/` — [Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.21.0 に依存する Swift パッケージの雛形。テストは init → add → commit → log を一時ディレクトリで 1 本だけ通す。
+- `.github/workflows/iosgitcore.yml` — `ubuntu-24.04` 上の公式イメージ `swift:6.4.3-noble` で、このパッケージの `swift build` と `swift test` を実行する。
 - アプリ本体 (SwiftUI)、リモート、認証、Git LFS の実装はまだない。別 issue。
 
 ## ビルドとテスト
@@ -33,6 +34,17 @@ sudo apt-get install -y zlib1g-dev libssl-dev pkg-config ca-certificates
 ```
 
 Swift 本体の導入は [Swift.org の Ubuntu 24.04 手順](https://www.swift.org/install/linux/ubuntu/24_04/) に従う。このリポジトリで通したのは `swift-6.4.2-RELEASE-ubuntu24.04`。
+
+### CI
+
+GitHub Actions の [`.github/workflows/iosgitcore.yml`](.github/workflows/iosgitcore.yml) が、`main` への push とすべての pull request で、上と同じ `swift build` と `swift test` を実行する。
+
+- ランナーは `ubuntu-24.04` に固定する。`ubuntu-latest` は将来別の Ubuntu へ移ることがある。
+- Swift は[公式 Docker イメージ](https://hub.docker.com/_/swift)の `swift:6.4.3-noble`（Ubuntu 24.04、Swift 6.4.3）を `container:` で使う。手元の土台で通した Swift 6.4.2 と同じ 6.4 系。
+- [`swift-actions/setup-swift`](https://github.com/swift-actions/setup-swift) は使わない。最新安定版が Swift 6.4 系を入れられるかは未確認。
+- イメージのデフォルトユーザーは root。`sudo` は付けない。`apt-get update` のあと `zlib1g-dev`、`libssl-dev`、`pkg-config`、`ca-certificates` を入れる。イメージには git が入っているので、そのままでチェックアウトできる。
+- 作業ディレクトリは `Packages/IOSGitCore`。
+- lfs-test-server はこのワークフローでは起動しない。LFS の自動確認は後続の issue で足す。
 
 ## PR に未検証として書くこと
 

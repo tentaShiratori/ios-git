@@ -1,0 +1,49 @@
+# Packages/IOSGitCore を Linux で確認する。
+# ランナーは ubuntu-24.04。ubuntu-latest は将来別の Ubuntu へ移ることがある。
+# Swift は公式イメージ swift:6.4.3-noble。swift-actions/setup-swift は
+# Swift 6.4 系を入れられるか未確認のため使わない。
+# lfs-test-server は後続の LFS 転送で足す。
+
+name: IOSGitCore
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: swift test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: swift:6.4.3-noble
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install system packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            zlib1g-dev \
+            libssl-dev \
+            pkg-config \
+            ca-certificates
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Build
+        working-directory: Packages/IOSGitCore
+        run: swift build
+
+      - name: Test
+        working-directory: Packages/IOSGitCore
+        run: swift test
