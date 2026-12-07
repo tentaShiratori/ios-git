@@ -18,7 +18,7 @@ swift build
 swift test
 ```
 
-`swift test` が通ること。テストは一時ディレクトリに対して行う。アサーションは公開した操作の結果（status、log、diff のテキスト、作業ツリー上のファイル内容、commit の成否、ブランチ一覧、現在ブランチ、ブランチ作成と切り替えの成否、`open` の成否、壊れたリポジトリのエラーとその表示用文言、clone / fetch / pull / push の成否、pull の結果、進捗コールバックに渡った行）と、作業ツリー、`.git/HEAD`、remote-tracking の ref、`.git/MERGE_HEAD` の有無に対して行う。パッケージ内部の私的な状態は見ない。修復していないことは、壊した `.git` が開いたあともそのまま残っていることで見る。PAT のテストは公開した保存プロトコルと、返った `Credentials` を見る。リモートのテストは本物の GitHub に繋がない。
+`swift test` が通ること。テストは一時ディレクトリに対して行う。アサーションは公開した操作の結果（status、log、diff のテキスト、作業ツリー上のファイル内容、commit の成否、ブランチ一覧、現在ブランチ、ブランチ作成と切り替えの成否、`open` の成否、壊れたリポジトリのエラーとその表示用文言、フォルダ一覧、git init の成否、clone / fetch / pull / push の成否、pull の結果、進捗コールバックに渡った行）と、作業ツリー、`.git/HEAD`、remote-tracking の ref、`.git/MERGE_HEAD` の有無に対して行う。パッケージ内部の私的な状態は見ない。修復していないことは、壊した `.git` が開いたあともそのまま残っていることで見る。PAT のテストは公開した保存プロトコルと、返った `Credentials` を見る。リモートのテストは本物の GitHub に繋がない。
 
 ### GitKit を直接使う土台の確認
 
@@ -32,12 +32,6 @@ init → add → commit → log の 1 本:
 - `log` の件名がそのコミットメッセージである
 - そのパスで絞った `log` に同じコミットが出る（ファイルが履歴に入っている）
 - commit のあと status はクリーンで、そのパスは未追跡ではない
-
-### Documents のフォルダと公開した git init
-
-- `IOSGitCore.initializeRepository`（中で `Repository.initialize`）が `.git` を作り、`HEAD` が指定した初期ブランチを指す。既定は `main`。同じパスでもう一度呼ぶと失敗する
-- フォルダ一覧はファイルと隠しディレクトリを含めず、名前順になる。`.git` があるフォルダはリポジトリとして示す
-- 新規フォルダの作成とその場での git init。空の名前、`/` を含む名前、既存の名前は失敗し、親の外にはディレクトリを作らない
 
 ### アプリが呼ぶローカル操作
 
@@ -59,6 +53,12 @@ init → add → commit → log の 1 本:
 - そのエラーの `displayMessage` は「リポジトリが壊れている」。
 - 親リポジトリの中にある、`.git` が無いか空のフォルダは、親を開かない。
 - 著者未設定の commit は `LocalGitError` のままで、壊れたリポジトリにはしない。そのフォルダは開ける。
+
+### Documents のフォルダと公開した git init
+
+- `IOSGitCore.initializeRepository`（中で `Repository.initialize`）が `.git` を作り、`HEAD` が指定した初期ブランチを指す。既定は `main`。同じパスでもう一度呼ぶと失敗する
+- フォルダ一覧はファイルと隠しディレクトリを含めず、名前順になる。`.git` があるフォルダはリポジトリとして示す
+- 新規フォルダの作成とその場での git init。空の名前、`/` を含む名前、既存の名前は失敗し、親の外にはディレクトリを作らない
 
 ### PAT の保存（メモリ実装）と `CredentialProvider`
 
@@ -101,7 +101,7 @@ init → add → commit → log の 1 本:
 3. `Packages/IOSGitCore` で `swift build` を実行する。
 4. 同じディレクトリで `swift test` を実行する。
 
-通るのは「コマンド」にある init → add → commit → log と、Documents のフォルダと git init と、ローカル操作と、壊れたリポジトリと、メモリ上の PAT 保存と `CredentialProvider` と、`file://` の clone / fetch / pull / push。資格情報の確認はテスト自身が 127.0.0.1 で返す 401 だけを見る。本物の GitHub には繋げない。lfs-test-server は起動しない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証はここでは見ない。
+通るのは「コマンド」にある init → add → commit → log と、Documents のフォルダと git init と、ローカル操作と、ブランチと、壊れたリポジトリと、メモリ上の PAT 保存と `CredentialProvider` と、`file://` の clone / fetch / pull / push。資格情報の確認はテスト自身が 127.0.0.1 で返す 401 だけを見る。本物の GitHub には繋げない。lfs-test-server は起動しない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証はここでは見ない。
 
 ## iPad で手で確認する項目
 
@@ -116,13 +116,27 @@ Xcode でアプリをビルドし、iPadOS 26 の実機で見る。シミュレ�
 - ファイルアプリからその Documents が見える (`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace`)。
 - 設定を開くと、fine-grained PAT を入力して保存できる。保存後は「保存済み」とだけ出て、トークン本体は再表示されない。削除すると未保存に戻る。画面とログに PAT は出ない。
 
+### ローカル操作と壊れたリポジトリの表示
+
+開いたリポジトリの画面について、次は未実施。この issue の実装では iPad も Xcode も動かしていない。
+
+- `.git` があるフォルダを開くと、状態、履歴、差分、ブランチの画面が出る。操作は `LocalRepository` の status、add、unstage、commit、log、diff、`localBranches`、`currentBranch`、`createBranch`、`switchBranch` を呼ぶ。
+- 状態の画面で、未追跡と未ステージの変更は add でき、ステージ済みは unstage できる。unstage のあと、作業ツリーのファイルは残る。
+- 著者の欄に `user.name` と `user.email` を入力して保存すると、そのリポジトリの設定になる。入力してコミットすると、その著者で commit され、履歴にメッセージと著者が出る。
+- `user.name` または `user.email` が空、または空白だけのままコミットすると、「著者を設定してください」と出て、コミットは増えない。
+- 履歴に commit の件名、著者、SHA の先頭が出る。差分は作業ツリーとインデックス、または履歴から選んだ 2 つのコミットを比べる。
+- ブランチの一覧に現在のブランチが分かる。新しい名前で作成すると、そのブランチへ切り替わる。同名のときは「既にあります」と出て、現在のブランチは変わらない。一覧にある別のブランチへ切り替えられる。作業ツリーの変更で切り替えられないときは、強制せずにエラーが出て、現在のブランチと作業ツリーは残る。
+- `.git` が空、ファイル、`HEAD` や objects が欠けているフォルダを開くと、画面に「リポジトリが壊れている」だけが出る。修復、再初期化、`.git` を隔離する操作は出ない。この文言は `RepositoryError.broken` の `displayMessage`。
+- `.git` が無いフォルダは、この画面を開かず「git init」のままである。
+- この画面にリモート、認証、PAT の設定、Git LFS、バックグラウンド進捗は無い。
+
 製品全体として、あとから手で確認するもの:
 
 - アプリが iPadOS 26 で起動する。UI は SwiftUI。
 - 扱えるのはアプリの Documents の中に作ったフォルダだけである。
 - ファイルアプリからその Documents が見える (`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace`)。
-- `.git` を壊すと「リポジトリが壊れている」と表示される。
-- ローカル操作: init、status、add、commit、log、diff、ブランチの作成と切り替え。
+- `.git` を壊すと、開いた画面には「リポジトリが壊れている」だけが出る。修復の操作は出ない。
+- ローカル操作: init、status、add、unstage、commit、log、diff、ブランチの一覧・作成・切り替え。commit の前に、そのリポジトリの `user.name` と `user.email` を設定できる。未設定のままでは commit できない。
 - GitHub への clone、fetch、pull、push。pull は fast-forward のときだけ成功し、できないときはエラーで止まる。コンフリクト解決とマージはできない。Linux の `file://` では同じ成否を確認済み。GitHub 上での手確認は未実施。
 - HTTPS の fine-grained PAT をキーチェーンに保存し、アプリを起動し直しても「保存済み」のままである。その PAT で GitHub への clone と push ができる。SSH と OAuth はない。git 操作用の出発点は Contents の読み取り（clone / fetch）と書き込み（push）。公式ドキュメントに「LFS に fine-grained PAT を使える」と明記した一文は見つかっていない。LFS に追加の権限が要るかは未検証。この手確認は未実施。
 - 拡張子を LFS 管理に足すと `.gitattributes` に追記される。
@@ -134,4 +148,4 @@ Xcode でアプリをビルドし、iPadOS 26 の実機で見る。シミュレ�
 
 ## 未検証のもの
 
-上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも、iPad での起動も、ファイルアプリからの Documents 表示も未検証。設定画面、キーチェーンへの実保存、本物の GitHub への認証も未検証。画面に「リポジトリが壊れている」と出るかは iPad で未検証。iPad 上での init、status、add、unstage、commit、log、diff、ブランチの作成と切り替え、壊れたリポジトリの表示は未検証。本物の GitHub への clone / fetch / pull / push と、iPad でのそれらの操作と、`BGContinuedProcessingTask` の進捗は未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`（メモリ上の PAT 保存と、`CredentialProvider` が `Credentials.token` を返すこと、ローカル操作、壊れたリポジトリの型と表示用文言、`file://` の bare リポジトリに対する clone / fetch / pull / push、127.0.0.1 の 401 に PAT が渡ることを含む）、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。CI は GitHub の git ホストには繋げない。
+上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも、iPad での起動も、ファイルアプリからの Documents 表示も未検証。設定画面、キーチェーンへの実保存、本物の GitHub への認証も未検証。画面に「リポジトリが壊れている」と出るか、著者未設定の commit を画面が止めるかは iPad で未検証。iPad 上での init、status、add、unstage、commit、log、diff、ブランチの作成と切り替え、壊れたリポジトリの表示は未検証。本物の GitHub への clone / fetch / pull / push と、iPad でのそれらの操作と、`BGContinuedProcessingTask` の進捗は未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`（メモリ上の PAT 保存と、`CredentialProvider` が `Credentials.token` を返すこと、ローカル操作、壊れたリポジトリの型と表示用文言、`file://` の bare リポジトリに対する clone / fetch / pull / push、127.0.0.1 の 401 に PAT が渡ることを含む）、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。CI は GitHub の git ホストには繋げない。SwiftUI のソースは `swift test` に含まれない。
