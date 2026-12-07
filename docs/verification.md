@@ -1,6 +1,6 @@
 # 確認方法
 
-Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には、メモリ上の PAT 保存と、保存した PAT から作った `CredentialProvider` が `Credentials.token` を返すことの確認、ローカル操作、壊れたリポジトリの確認を含む。設定画面、キーチェーンへの実保存、GitHub への認証、実機、リモート、LFS は iPad で手で確認する。アプリの殻のソースはある。Xcode と iPad ではまだ見ていない。
+Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には、メモリ上の PAT 保存と、保存した PAT から作った `CredentialProvider` が `Credentials.token` を返すことの確認、ローカル操作、壊れたリポジトリ、`file://` の bare リポジトリに対する clone / fetch / pull / push を含む。設定画面、キーチェーンへの実保存、GitHub への認証、実機、LFS は iPad で手で確認する。本物の GitHub への clone / fetch / pull / push も iPad で手で確認する。アプリの殻のソースはある。Xcode と iPad ではまだ見ていない。
 
 ## Linux
 
@@ -18,7 +18,7 @@ swift build
 swift test
 ```
 
-`swift test` が通ること。テストは一時ディレクトリに対して行う。アサーションは公開した操作の結果（status、log、diff のテキスト、作業ツリー上のファイル内容、commit の成否、ブランチ一覧、現在ブランチ、ブランチ作成と切り替えの成否、`open` の成否、壊れたリポジトリのエラーとその表示用文言）と、作業ツリーおよび `.git/HEAD` のファイル内容に対して行う。パッケージ内部の私的な状態は見ない。修復していないことは、壊した `.git` が開いたあともそのまま残っていることで見る。PAT のテストは公開した保存プロトコルと、返った `Credentials` を見る。
+`swift test` が通ること。テストは一時ディレクトリに対して行う。アサーションは公開した操作の結果（status、log、diff のテキスト、作業ツリー上のファイル内容、commit の成否、ブランチ一覧、現在ブランチ、ブランチ作成と切り替えの成否、`open` の成否、壊れたリポジトリのエラーとその表示用文言、clone / fetch / pull / push の成否、pull の結果、進捗コールバックに渡った行）と、作業ツリー、`.git/HEAD`、remote-tracking の ref、`.git/MERGE_HEAD` の有無に対して行う。パッケージ内部の私的な状態は見ない。修復していないことは、壊した `.git` が開いたあともそのまま残っていることで見る。PAT のテストは公開した保存プロトコルと、返った `Credentials` を見る。リモートのテストは本物の GitHub に繋がない。
 
 ### GitKit を直接使う土台の確認
 
@@ -70,9 +70,20 @@ init → add → commit → log の 1 本:
 - メモリ実装の `description` にトークン文字列は出ない
 - キーチェーン実装はこのコマンドでは動かさない。Linux では Security フレームワークを呼ばない
 
+### リモート（clone / fetch / pull / push）
+
+`LocalRepository` 経由。相手は一時ディレクトリの bare リポジトリで、URL は `file://`。CI からも、このコマンドからも、本物の GitHub には繋げない。pull は fetch のあと、GitKit の `Repository.merge(ref:fastForward:)` を `FastForwardMode.onlyFastForward` で呼ぶ。マージコミットは作らない。
+
+- bare を `file://` で clone すると、作業ツリーにファイルが来て、log にそのコミットが出る。もう一度 pull しても HEAD は動かない。
+- 別の clone がコミットを push したあと fetch すると、remote-tracking の ref がその SHA になる。HEAD と作業ツリーのファイルは fetch だけでは動かない。push したコミットは、新しい clone の log と作業ツリーから見える。
+- リモートだけが進んでいるとき、pull は fast-forward で HEAD をそのコミットに進め、作業ツリーのファイルが更新される。log にマージコミットは無い。もう一度 pull しても HEAD は動かない。
+- ローカルとリモートが分岐しているとき、pull は `RemoteGitError.notFastForward` で止まる。HEAD、現在ブランチ、作業ツリーは pull の前のまま。log に相手のコミットもマージコミットも増えない。`.git/MERGE_HEAD` は残らない。
+- fetch、push、fast-forward の pull では、進捗コールバックに空でない行が渡る。clone も同じコールバックを GitKit に渡す。`file://` の clone は、GitKit がローカル転送の進捗行を出さないので、行が空でも失敗にしない。`BGContinuedProcessingTask` への接続はここでは見ない。
+- 資格情報は `InMemoryPersonalAccessTokenStore` の `credentialProvider` を渡す。127.0.0.1 の HTTP が Basic 認証の 401 を返し続けるとき、clone / fetch / pull / push は `RemoteGitError.authenticationFailed` で止まる。プロバイダが呼ばれ、保存した PAT がユーザー名 `x-access-token` の Basic 認証に載る。エラーの説明にトークンは出ない。この HTTP は git の中身を返さない。本物の GitHub への認証と、HTTPS での clone / push は未検証。
+
 アプリターゲットのコンパイルはこのコマンドでは行わない。SwiftUI のソースは Linux の `swift test` に含まれない。Xcode プロジェクトの再生成は `AGENTS.md` の XcodeGen 2.49.0 の手順で、`xcodegen generate` がプロジェクトファイルを書き出すことまでを見る。
 
-メモリ上の PAT 保存と `CredentialProvider` の組み立てはこのコマンドで確認する。キーチェーンへの実保存、設定画面、本物の GitHub への認証、リモート操作、LFS は確認しない。LFS を Linux で自動確認するときは、公式の lfs-test-server を使う。そのテストはまだない。
+メモリ上の PAT 保存と `CredentialProvider` の組み立て、`file://` の clone / fetch / pull / push はこのコマンドで確認する。キーチェーンへの実保存、設定画面、本物の GitHub への認証、GitHub への clone / fetch / pull / push、LFS は確認しない。LFS を Linux で自動確認するときは、公式の lfs-test-server を使う。そのテストはまだない。
 
 ### CI
 
@@ -90,7 +101,7 @@ init → add → commit → log の 1 本:
 3. `Packages/IOSGitCore` で `swift build` を実行する。
 4. 同じディレクトリで `swift test` を実行する。
 
-通るのは「コマンド」にある init → add → commit → log と、Documents のフォルダと git init と、ローカル操作と、壊れたリポジトリと、メモリ上の PAT 保存と `CredentialProvider`。lfs-test-server は起動しない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証はここでは見ない。
+通るのは「コマンド」にある init → add → commit → log と、Documents のフォルダと git init と、ローカル操作と、壊れたリポジトリと、メモリ上の PAT 保存と `CredentialProvider` と、`file://` の clone / fetch / pull / push。資格情報の確認はテスト自身が 127.0.0.1 で返す 401 だけを見る。本物の GitHub には繋げない。lfs-test-server は起動しない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証はここでは見ない。
 
 ## iPad で手で確認する項目
 
@@ -112,7 +123,7 @@ Xcode でアプリをビルドし、iPadOS 26 の実機で見る。シミュレ�
 - ファイルアプリからその Documents が見える (`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace`)。
 - `.git` を壊すと「リポジトリが壊れている」と表示される。
 - ローカル操作: init、status、add、commit、log、diff、ブランチの作成と切り替え。
-- GitHub への clone、fetch、pull、push。pull は fast-forward のときだけ成功し、できないときはエラーで止まる。コンフリクト解決とマージはできない。
+- GitHub への clone、fetch、pull、push。pull は fast-forward のときだけ成功し、できないときはエラーで止まる。コンフリクト解決とマージはできない。Linux の `file://` では同じ成否を確認済み。GitHub 上での手確認は未実施。
 - HTTPS の fine-grained PAT をキーチェーンに保存し、アプリを起動し直しても「保存済み」のままである。その PAT で GitHub への clone と push ができる。SSH と OAuth はない。git 操作用の出発点は Contents の読み取り（clone / fetch）と書き込み（push）。公式ドキュメントに「LFS に fine-grained PAT を使える」と明記した一文は見つかっていない。LFS に追加の権限が要るかは未検証。この手確認は未実施。
 - 拡張子を LFS 管理に足すと `.gitattributes` に追記される。
 - clone で LFS の実体を全部取り、`.git/lfs/objects/` に置かれる。push の前に LFS アップロードが通る。
@@ -123,4 +134,4 @@ Xcode でアプリをビルドし、iPadOS 26 の実機で見る。シミュレ�
 
 ## 未検証のもの
 
-上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも、iPad での起動も、ファイルアプリからの Documents 表示も未検証。設定画面、キーチェーンへの実保存、本物の GitHub への認証も未検証。画面に「リポジトリが壊れている」と出るかは iPad で未検証。iPad 上での init、status、add、unstage、commit、log、diff、ブランチの作成と切り替え、壊れたリポジトリの表示は未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`（メモリ上の PAT 保存と、`CredentialProvider` が `Credentials.token` を返すこと、ローカル操作、壊れたリポジトリの型と表示用文言を含む）、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。
+上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも、iPad での起動も、ファイルアプリからの Documents 表示も未検証。設定画面、キーチェーンへの実保存、本物の GitHub への認証も未検証。画面に「リポジトリが壊れている」と出るかは iPad で未検証。iPad 上での init、status、add、unstage、commit、log、diff、ブランチの作成と切り替え、壊れたリポジトリの表示は未検証。本物の GitHub への clone / fetch / pull / push と、iPad でのそれらの操作と、`BGContinuedProcessingTask` の進捗は未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`（メモリ上の PAT 保存と、`CredentialProvider` が `Credentials.token` を返すこと、ローカル操作、壊れたリポジトリの型と表示用文言、`file://` の bare リポジトリに対する clone / fetch / pull / push、127.0.0.1 の 401 に PAT が渡ることを含む）、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。CI は GitHub の git ホストには繋げない。

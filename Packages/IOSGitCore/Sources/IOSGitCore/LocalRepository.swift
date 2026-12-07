@@ -7,19 +7,24 @@ import Darwin
 import Glibc
 #endif
 
-/// アプリが呼ぶローカル git 操作。
+/// アプリが呼ぶ git 操作。
 ///
-/// 操作は GitKit 2.21.0 の公開 API（`open`、`initialize`、`status`、`add(paths:)`、
+/// ローカル操作は GitKit 2.21.0 の公開 API（`open`、`initialize`、`status`、`add(paths:)`、
 /// `reset(paths:from:)`、`commitDetailed`、`log`、`diff`、`configGet` / `configSet`、
 /// `localBranches`、`currentBranch()`、`checkoutNewBranch`、`checkout`）
 /// に委譲する。commit の著者は、このリポジトリの `.git/config` にある
 /// `user.name` と `user.email` だけを使う。ホストの環境変数やグローバルな
 /// git 設定は見ない。未設定なら commit しない。ブランチの削除とリネームはしない。
 /// 壊れた `.git` は修復も再初期化も隔離もしない。
+///
+/// リモート（clone / fetch / pull / push）もこの型に載せる。相手は GitHub の
+/// HTTPS を想定し、認証が要るときは `CredentialProvider` を渡す。pull は
+/// fast-forward だけ。LFS の転送と、進捗を画面に出す処理はここではしない。
 public final class LocalRepository {
-    private let repository: Repository
+    /// GitKit のハンドル。リモート操作はこのモジュール内から使う。
+    let repository: Repository
 
-    private init(repository: Repository) {
+    init(repository: Repository) {
         self.repository = repository
     }
 
