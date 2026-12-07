@@ -20,16 +20,22 @@ struct LFSTransferTests {
         let origin = try LFSOrigin(server: server, body: sampleBody("photo"))
         defer { origin.cleanup() }
 
-        try origin.push(token: token)
+        let upload = LFSProgress()
+        try origin.push(token: token, progress: upload.append)
+        #expect(upload.lines.contains { $0.hasPrefix("LFS を送信しています:") })
         try origin.pushTextChange(token: token)
 
         let destination = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: destination) }
+        let download = LFSProgress()
         let cloned = try LocalRepository.clone(
             from: origin.fileURL,
             to: destination,
-            credentials: origin.credentials(token: token)
+            credentials: origin.credentials(token: token),
+            progress: download.append
         )
+        #expect(download.lines.contains { $0.hasPrefix("LFS を取得しています:") })
+        #expect(try LocalRepository.open(at: destination).reloadUnfetchedLFSFiles().isEmpty)
         let pointer = LFSPointer.forContent(origin.body)
         #expect(cloned.unfetchedLFSFiles.isEmpty)
         #expect(try Data(contentsOf: destination.appendingPathComponent("photo.bin")) == origin.body)
@@ -69,7 +75,12 @@ struct LFSTransferTests {
         _ = try source.commit(message: "extra")
         try origin.push(token: server.password)
 
-        let outcome = try cloned.pull(credentials: origin.credentials(token: server.password))
+        let progress = LFSProgress()
+        let outcome = try cloned.pull(
+            credentials: origin.credentials(token: server.password),
+            progress: progress.append
+        )
+        #expect(progress.lines.contains { $0.hasPrefix("LFS を取得しています:") })
         guard case .fastForward = outcome else {
             Issue.record("fast-forward ではなかった")
             return
@@ -127,7 +138,13 @@ struct LFSTransferTests {
 
         let destination = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: destination) }
-        let cloned = try LocalRepository.clone(from: origin.fileURL, to: destination)
+        let download = LFSProgress()
+        let cloned = try LocalRepository.clone(
+            from: origin.fileURL,
+            to: destination,
+            progress: download.append
+        )
+        #expect(download.lines.contains { $0.hasPrefix("LFS を取得しています:") })
         let pointer = LFSPointer.forContent(origin.body)
         #expect(try Data(contentsOf: destination.appendingPathComponent("photo.bin")) == pointer.encoded)
         let missing = cloned.unfetchedLFSFiles
@@ -135,6 +152,9 @@ struct LFSTransferTests {
         #expect(missing.first?.oid == pointer.oid)
         #expect(missing.first?.size == pointer.size)
         #expect(missing.allSatisfy { $0.displayMessage == "LFS(未取得)" })
+        let opened = try LocalRepository.open(at: destination)
+        #expect(try opened.reloadUnfetchedLFSFiles() == missing)
+        #expect(opened.unfetchedLFSFiles == missing)
         #expect(
             LFSObjectStore(gitDirectory: destination.appendingPathComponent(".git"))
                 .contains(oid: pointer.oid) == false
@@ -433,8 +453,14 @@ private struct LFSOrigin {
         return store.credentialProvider(username: username)
     }
 
-    func push(token: String) throws {
-        try LocalRepository.open(at: worktree).push(credentials: credentials(token: token))
+    func push(
+        token: String,
+        progress: @escaping @Sendable (String) -> Void = { _ in }
+    ) throws {
+        try LocalRepository.open(at: worktree).push(
+            credentials: credentials(token: token),
+            progress: progress
+        )
     }
 
     /// LFS をアップロードせず、git のオブジェクトだけ送る。
@@ -504,6 +530,17 @@ private func read(_ name: String, in directory: URL) throws -> String {
         throw LFSFixtureError("\(name) が UTF-8 ではない")
     }
     return text
+}
+
+private final class LFSProgress: @unchecked Sendable {
+    private let lock = NSLock()
+    private(set) var lines: [String] = []
+
+    func append(_ line: String) {
+        lock.lock()
+        lines.append(line)
+        lock.unlock()
+    }
 }
 
 private func sampleBody(_ label: String) -> Data {

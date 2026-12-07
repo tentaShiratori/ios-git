@@ -24,7 +24,7 @@ SwiftPM に iPadOS 専用のプラットフォームはない。`Packages/IOSGit
 
 - `project.yml` — [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 の正本。
 - `ios-git.xcodeproj` — `project.yml` から生成してコミットする。手では編集しない。
-- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、GitHub HTTPS の clone、既存リポジトリの fetch / pull / push、PAT の設定。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。長い clone と push は `BGContinuedProcessingTask`。Git LFS の画面はまだない。iPad での操作は未検証。
+- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、GitHub HTTPS の clone、既存リポジトリの fetch / pull / push、PAT の設定、Git LFS の拡張子追跡と「LFS(未取得)」の表示。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。長い clone、pull、push（LFS の転送を含む）は `BGContinuedProcessingTask`。iPad での操作は未検証。
 - `App/Info.plist` — 生成物。`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を含む。
 
 バンドル ID は `jp.tentashiratori.ios-git`。deployment target は iOS / iPadOS 26。ターゲットは iPad 専用（`TARGETED_DEVICE_FAMILY` は iPad）。
@@ -93,7 +93,7 @@ Git LFS も MVP に入れる。オフライン（ポインタ、ローカルの�
 - 認証は HTTP Basic。git と同じ `CredentialProvider` を使い、`Credentials.token` のユーザー名の既定は `x-access-token`、パスワードは PAT。アクションが `Authorization` を返すときはそれを優先し、別ホストには git の Basic を足さない。
 - clone のあと、および pull の fast-forward の前に、そのツリーのポインタを全部ダウンロードして `.git/lfs/objects/` に置く。GitKit の `preparation` は fetch より前なので、clone では checkout のあと、取れたパスだけ checkout し直して作業ツリーを実体にする。
 - push の前に、送るコミットが指す LFS でサーバーに無いものをアップロードする。libgit2 には pre-push フックがない。失敗したら git の push はしない。
-- ダウンロードに失敗したファイルはポインタのまま残す。`LFSUnfetchedFile.displayMessage` は「LFS(未取得)」。表示は UI の issue。
+- ダウンロードに失敗したファイルはポインタのまま残す。`LFSUnfetchedFile.displayMessage` は「LFS(未取得)」。開いたリポジトリの「LFS」画面と、状態の一覧でそのパスに同じ文言を出す。
 - ファイルロックはしない。
 - 転送の Linux テストは、公式の [lfs-test-server](https://github.com/git-lfs/lfs-test-server) を使う。GitHub の LFS が同じ fine-grained PAT で通るか、必要な権限は未検証。
 
@@ -110,8 +110,6 @@ libgit2 は GPLv2 + linking exception。リポジトリ直下に `NOTICE` を置
 - Git LFS のファイルロック
 - App Store への公開
 
-## この殻では実装しないもの
+## 殻の画面
 
-次は MVP に入るが、アプリの殻の画面にはまだない。PAT の保存と設定画面、ローカル操作、リモートの clone / fetch / pull / push の画面は殻にある。キーチェーンへの実保存と、その PAT での GitHub 認証、iPad でのリモート操作と `BGContinuedProcessingTask` の進捗は未検証。GitHub の LFS が同じ PAT で通るかも未検証。
-
-- Git LFS の画面。ポインタ、フィルタ、`.gitattributes`、Batch API と basic 転送は `Packages/IOSGitCore`
+PAT の保存と設定画面、ローカル操作、リモートの clone / fetch / pull / push、Git LFS の拡張子追跡と「LFS(未取得)」の表示は殻にある。ポインタ、フィルタ、`.gitattributes`、Batch API と basic 転送は `Packages/IOSGitCore`。キーチェーンへの実保存と、その PAT での GitHub 認証、iPad での操作、`BGContinuedProcessingTask` の進捗、GitHub の LFS は未検証。ファイルロックの画面は無い。

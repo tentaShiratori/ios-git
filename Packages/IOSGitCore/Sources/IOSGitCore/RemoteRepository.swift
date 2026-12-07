@@ -7,7 +7,7 @@ extension LocalRepository {
     /// 製品が話すリモートは GitHub の HTTPS。Linux のテストは `file://` の
     /// bare リポジトリも渡す。認証が要るときは `credentials`（保存した PAT から
     /// 作った `CredentialProvider`）を渡す。転送の各行は `progress` に渡す。
-    /// 画面への接続はしない。
+    /// 画面への接続はしない。git の行と、そのあとの LFS 取得の行を `progress` に渡す。
     @discardableResult
     public static func clone(
         from url: URL,
@@ -32,7 +32,8 @@ extension LocalRepository {
         local.unfetchedLFSFiles = try local.fetchLFSForWorktree(
             remote: "origin",
             treeish: "HEAD",
-            credentials: credentials
+            credentials: credentials,
+            progress: progress
         )
         return local
     }
@@ -76,7 +77,12 @@ extension LocalRepository {
         // checkout より前に実体だけ置く。作業ツリーはまだ動かさない。
         // ここでポインタを実体に戻すと、fast-forward が作業ツリーの変更と見なす。
         if (try? repository.objectMetadata(of: ref)) != nil {
-            try downloadLFSObjects(remote: remote, treeish: ref, credentials: credentials)
+            try downloadLFSObjects(
+                remote: remote,
+                treeish: ref,
+                credentials: credentials,
+                progress: progress
+            )
         }
         let outcome = try fastForward(merging: ref)
         if (try? repository.objectMetadata(of: ref)) != nil {
@@ -98,7 +104,12 @@ extension LocalRepository {
         guard let branch = try currentBranch() else {
             throw RemoteGitError.detachedHead
         }
-        try uploadLFSBeforePush(remote: remote, branch: branch, credentials: credentials)
+        try uploadLFSBeforePush(
+            remote: remote,
+            branch: branch,
+            credentials: credentials,
+            progress: progress
+        )
         let refspec = "refs/heads/\(branch):refs/heads/\(branch)"
         try mapAuthentication {
             try repository.push(

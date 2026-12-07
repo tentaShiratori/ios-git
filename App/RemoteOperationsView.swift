@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// 呼び出し先は `LocalRepository` と、保存した PAT の `credentialProvider`。
 /// pull が fast-forward できないときは `RemoteGitError.notFastForward` を表示して止まる。
-/// push は `BGContinuedProcessingTask` で進捗を出す。fetch と pull は出さない。
+/// clone、pull、push は LFS の転送を含み、`ContinuedGitTransfer` で進捗を出す。fetch は出さない。
 struct RemoteOperationsView: View {
     let directory: URL
     var onRepositoryChanged: () -> Void
@@ -45,7 +45,7 @@ struct RemoteOperationsView: View {
             } header: {
                 Text("操作")
             } footer: {
-                Text("pull は fast-forward できるときだけ HEAD を進めます。できないときはエラーで止まり、マージはしません。push はアプリを切り替えても進むように、システムの進捗へ出します。")
+                Text("pull は fast-forward できるときだけ HEAD を進めます。できないときはエラーで止まり、マージはしません。pull と push は LFS の転送を含み、アプリを切り替えても進むようにシステムの進捗へ出します。fetch は出しません。")
             }
             .disabled(!tokenIsSaved || isRunning)
             if isRunning {
@@ -127,23 +127,50 @@ struct RemoteOperationsView: View {
     }
 
     private func runPull() {
-        let remote = remoteName.trimmingCharacters(in: .whitespacesAndNewlines)
-        remoteName = remote
+        guard begin() else { return }
+        let remote = remoteName
         let directory = directory
         let store = store
-        runForeground { progress in
-            let repository = try LocalRepository.open(at: directory)
-            let outcome = try repository.pull(
-                remote: remote,
-                credentials: store.credentialProvider(),
-                progress: progress
-            )
-            switch outcome {
-            case .alreadyUpToDate:
-                return "最新です"
-            case .fastForward:
-                return "fast-forward しました"
+        let sender = progressSender
+        let result = TransferResultBox()
+        Task {
+            do {
+                try await ContinuedGitTransfer.run(
+                    title: "pull",
+                    subtitle: "開始しています",
+                    onProgress: { line in
+                        sender?.yield(line)
+                    },
+                    operation: { progress, isCancelled in
+                        if isCancelled() {
+                            throw CancellationError()
+                        }
+                        let repository = try LocalRepository.open(at: directory)
+                        let outcome = try repository.pull(
+                            remote: remote,
+                            credentials: store.credentialProvider(),
+                            progress: progress
+                        )
+                        let head: String
+                        switch outcome {
+                        case .alreadyUpToDate:
+                            head = "最新です"
+                        case .fastForward:
+                            head = "fast-forward しました"
+                        }
+                        let lines = [head] + repository.unfetchedLFSFiles.map {
+                            "\($0.path) \($0.displayMessage)"
+                        }
+                        result.store(lines.joined(separator: "\n"))
+                    }
+                )
+                noticeTitle = "完了"
+                noticeMessage = result.current()
+                onRepositoryChanged()
+            } catch {
+                present(error)
             }
+            isRunning = false
         }
     }
 
@@ -183,7 +210,7 @@ struct RemoteOperationsView: View {
         }
     }
 
-    /// fetch と pull。バックグラウンド継続には載せない。
+    /// fetch。LFS の取得はしないので、バックグラウンド継続には載せない。
     private func runForeground(
         _ body: @escaping @Sendable (
             _ progress: @escaping @Sendable (String) -> Void
@@ -297,7 +324,7 @@ struct CloneRepositoryView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 } footer: {
-                    Text("GitHub の HTTPS URL だけを clone します。アプリを切り替えても進むように、システムの進捗へ出します。")
+                    Text("GitHub の HTTPS URL だけを clone します。LFS の取得を含み、アプリを切り替えても進むように、システムの進捗へ出します。")
                 }
                 .disabled(isRunning)
                 if isRunning {
@@ -525,6 +552,24 @@ private func suggestedFolderName(from raw: String) -> String {
     return name
 }
 
+/// 継続処理の中から、完了メッセージを MainActor へ返す。
+private final class TransferResultBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var text = ""
+
+    func store(_ text: String) {
+        lock.lock()
+        self.text = text
+        lock.unlock()
+    }
+
+    func current() -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return text
+    }
+}
+
 private func describeRemote(_ error: Error) -> String {
     if error is CancellationError {
         return "キャンセルしました"
@@ -532,6 +577,21 @@ private func describeRemote(_ error: Error) -> String {
     switch error {
     case let error as RepositoryError:
         return error.displayMessage
+    case let error as LFSTransferError:
+        switch error {
+        case .endpointNotFound:
+            return "LFS の URL が決まらないので止めました"
+        case .unsupportedTransfer:
+            return "LFS の転送方式に対応していないので止めました"
+        case .missingLocalObject:
+            return "LFS の実体がローカルに無いので止めました"
+        case .transportFailed:
+            return "LFS サーバーに届きませんでした"
+        case .uploadFailed:
+            return "LFS のアップロードに失敗したので止めました"
+        case .verifyFailed:
+            return "LFS の確認に失敗したので止めました"
+        }
     case let error as RemoteGitError:
         switch error {
         case .detachedHead:

@@ -29,10 +29,11 @@ public final class LocalRepository {
     /// GitKit のハンドル。リモート操作はこのモジュール内から使う。
     let repository: Repository
 
-    /// clone と pull で実体を取れなかった LFS。
+    /// clone と pull で実体を取れなかった LFS。開いた直後は空。
     ///
-    /// 空なら、ポインタが無かったか、全部取得できた。各要素の
-    /// ``LFSUnfetchedFile/displayMessage`` は「LFS(未取得)」。表示は UI の issue。
+    /// 一覧に出す前は ``reloadUnfetchedLFSFiles()`` を呼ぶ。空なら、ポインタが
+    /// 無かったか、全部取得できた。各要素の ``LFSUnfetchedFile/displayMessage``
+    /// は「LFS(未取得)」。
     public internal(set) var unfetchedLFSFiles: [LFSUnfetchedFile] = []
 
     init(repository: Repository) {
