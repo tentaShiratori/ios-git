@@ -92,13 +92,27 @@ Xcode でアプリをビルドし、iPadOS 26 の実機で見る。シミュレ�
 - 未初期化のフォルダで「git init」すると、そのフォルダがリポジトリになる。
 - ファイルアプリからその Documents が見える (`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace`)。
 
+### ローカル操作と壊れたリポジトリの表示
+
+開いたリポジトリの画面について、次は未実施。この issue の実装では iPad も Xcode も動かしていない。
+
+- `.git` があるフォルダを開くと、状態、履歴、差分、ブランチの画面が出る。操作は `LocalRepository` の status、add、unstage、commit、log、diff、`localBranches`、`currentBranch`、`createBranch`、`switchBranch` を呼ぶ。
+- 状態の画面で、未追跡と未ステージの変更は add でき、ステージ済みは unstage できる。unstage のあと、作業ツリーのファイルは残る。
+- 著者の欄に `user.name` と `user.email` を入力して保存すると、そのリポジトリの設定になる。入力してコミットすると、その著者で commit され、履歴にメッセージと著者が出る。
+- `user.name` または `user.email` が空、または空白だけのままコミットすると、「著者を設定してください」と出て、コミットは増えない。
+- 履歴に commit の件名、著者、SHA の先頭が出る。差分は作業ツリーとインデックス、または履歴から選んだ 2 つのコミットを比べる。
+- ブランチの一覧に現在のブランチが分かる。新しい名前で作成すると、そのブランチへ切り替わる。同名のときは「既にあります」と出て、現在のブランチは変わらない。一覧にある別のブランチへ切り替えられる。作業ツリーの変更で切り替えられないときは、強制せずにエラーが出て、現在のブランチと作業ツリーは残る。
+- `.git` が空、ファイル、`HEAD` や objects が欠けているフォルダを開くと、画面に「リポジトリが壊れている」だけが出る。修復、再初期化、`.git` を隔離する操作は出ない。この文言は `RepositoryError.broken` の `displayMessage`。
+- `.git` が無いフォルダは、この画面を開かず「git init」のままである。
+- この画面にリモート、認証、PAT の設定、Git LFS、バックグラウンド進捗は無い。
+
 製品全体として、あとから手で確認するもの:
 
 - アプリが iPadOS 26 で起動する。UI は SwiftUI。
 - 扱えるのはアプリの Documents の中に作ったフォルダだけである。
 - ファイルアプリからその Documents が見える (`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace`)。
-- `.git` を壊すと「リポジトリが壊れている」と表示される。
-- ローカル操作: init、status、add、commit、log、diff、ブランチの作成と切り替え。
+- `.git` を壊すと、開いた画面には「リポジトリが壊れている」だけが出る。修復の操作は出ない。
+- ローカル操作: init、status、add、unstage、commit、log、diff、ブランチの一覧・作成・切り替え。commit の前に、そのリポジトリの `user.name` と `user.email` を設定できる。未設定のままでは commit できない。
 - GitHub への clone、fetch、pull、push。pull は fast-forward のときだけ成功し、できないときはエラーで止まる。コンフリクト解決とマージはできない。
 - HTTPS の fine-grained PAT をキーチェーンに保存し、その PAT で GitHub への clone と push ができる。SSH と OAuth はない。
 - 拡張子を LFS 管理に足すと `.gitattributes` に追記される。
@@ -110,4 +124,4 @@ Xcode でアプリをビルドし、iPadOS 26 の実機で見る。シミュレ�
 
 ## 未検証のもの
 
-上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも、iPad での起動も、ファイルアプリからの Documents 表示も未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。ローカル操作のロジックと、壊れたリポジトリの型と表示用文言は、そのテストで見る。画面に「リポジトリが壊れている」と出るかは iPad で未検証。iPad 上での init、status、add、unstage、commit、log、diff、ブランチの作成と切り替え、壊れたリポジトリの表示は未検証。
+上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも、iPad での起動も、ファイルアプリからの Documents 表示も未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。SwiftUI のソースは `swift test` に含まれない。ローカル操作のロジックと、壊れたリポジトリの型と表示用文言は、そのテストで見る。画面に「リポジトリが壊れている」と出るか、著者未設定の commit を画面が止めるか、status、add、unstage、commit、log、diff、ブランチの作成と切り替えが iPad でできるかは未検証。

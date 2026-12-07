@@ -24,7 +24,7 @@ SwiftPM に iPadOS 専用のプラットフォームはない。`Packages/IOSGit
 
 - `project.yml` — [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 の正本。
 - `ios-git.xcodeproj` — `project.yml` から生成してコミットする。手では編集しない。
-- `App/` — SwiftUI。Documents のフォルダ一覧と、新規フォルダの git init。
+- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。
 - `App/Info.plist` — 生成物。`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を含む。
 
 バンドル ID は `jp.tentashiratori.ios-git`。deployment target は iOS / iPadOS 26。ターゲットは iPad 専用（`TARGETED_DEVICE_FAMILY` は iPad）。
@@ -50,6 +50,8 @@ MVP に入れる。
 - log
 - diff
 - ブランチの作成と切り替え
+
+開いたリポジトリの画面は `LocalRepository` を呼ぶ。commit の前に、そのリポジトリの `user.name` と `user.email` を設定できる。未設定、または空白だけのままでは commit しない。
 
 ## リモート
 
@@ -97,7 +99,6 @@ libgit2 は GPLv2 + linking exception。リポジトリ直下に `NOTICE` を置
 
 次は MVP に入るが、アプリの殻にはまだない。別 issue にする。
 
-- ローカル操作の画面（status、add、commit、log、diff、ブランチの作成と切り替え）
 - リモート (clone / fetch / pull / push)
 - 認証 (PAT とキーチェーン)
 - Git LFS (フィルタ、Batch API、転送、`.gitattributes` への追記)
