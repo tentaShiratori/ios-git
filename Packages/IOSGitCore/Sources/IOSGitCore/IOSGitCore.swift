@@ -3,7 +3,8 @@ import GitKit
 /// アプリの Documents 内フォルダに対する git 操作を置くモジュール。
 ///
 /// フォルダの一覧と、GitKit の `Repository.initialize` に相当する初期化を公開する。
-/// status 以降のローカル操作、リモート、認証、LFS は後続の issue。
+/// PAT の保存と、そこから作る `CredentialProvider` も公開する。キーチェーン実装はアプリ側。
+/// status 以降のローカル操作、リモート、LFS は後続の issue。
 public enum IOSGitCore {
     /// モジュール名。後続の API はこの名前空間に載せる。
     public static var moduleName: String {
