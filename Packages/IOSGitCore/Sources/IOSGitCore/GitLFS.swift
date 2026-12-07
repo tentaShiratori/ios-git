@@ -2,7 +2,8 @@ import Foundation
 import GitKit
 
 /// Git LFS のオフライン部分。ポインタ、`.git/lfs/objects/`、`lfs` フィルタ、
-/// `.gitattributes` への追記。Batch API やファイルの送受信はしない。
+/// `.gitattributes` への追記。Batch API と basic 転送は `LocalRepository` の
+/// clone / pull / push が行う。このフィルタ自体はダウンロードしない。
 ///
 /// フィルタはプロセス全体に 1 つ。``installFilter()`` は重ねて呼んでよい。
 /// `LocalRepository` を作るときと開くときに呼ぶ。clone では、GitKit の

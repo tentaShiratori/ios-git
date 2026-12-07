@@ -1,6 +1,6 @@
 # 確認方法
 
-Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には Git LFS のオフライン（ポインタ、`.git/lfs/objects/`、`lfs` フィルタ、`.gitattributes`）を含む。UI、実機、リモート、認証、LFS の転送は iPad と lfs-test-server で手で確認する。アプリの殻のソースはある。Xcode と iPad ではまだ見ていない。
+Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には、ローカル操作、壊れたリポジトリ、メモリ上の PAT 保存と `CredentialProvider`、`file://` の bare に対する clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送を含む。設定画面、キーチェーンへの実保存、GitHub への認証、本物の GitHub の git と LFS、実機は iPad で手で確認する。アプリの殻のソースはある。Xcode と iPad ではまだ見ていない。
 
 ## Linux
 
@@ -18,11 +18,11 @@ swift build
 swift test
 ```
 
-`swift test` が通ること。テストは一時ディレクトリに対して行う。アサーションは公開した操作の結果（status、log、diff のテキスト、作業ツリー上のファイル内容、commit の成否、ブランチ一覧、現在ブランチ、ブランチ作成と切り替えの成否、`open` の成否、壊れたリポジトリのエラーとその表示用文言、フォルダ一覧、git init の成否）に対して行う。パッケージ内部の私的な状態は見ない。修復していないことは、壊した `.git` が開いたあともそのまま残っていることで見る。
+`swift test` が通ること。テストは一時ディレクトリに対して行う。アサーションは公開した操作の結果（status、log、diff のテキスト、作業ツリー上のファイル内容、commit の成否、ブランチ一覧、現在ブランチ、ブランチ作成と切り替えの成否、`open` の成否、壊れたリポジトリのエラーとその表示用文言、フォルダ一覧、git init の成否、clone / fetch / pull / push の成否、pull の結果、進捗コールバックに渡った行、LFS の実体と `unfetchedLFSFiles`）と、作業ツリー、`.git/HEAD`、`.git/lfs/objects/`、remote-tracking の ref、`.git/MERGE_HEAD` の有無に対して行う。パッケージ内部の私的な状態は見ない。修復していないことは、壊した `.git` が開いたあともそのまま残っていることで見る。PAT のテストは公開した保存プロトコルと、返った `Credentials` を見る。リモートのテストは本物の GitHub に繋がない。LFS の転送テストは lfs-test-server にだけ繋ぐ。
 
 ### GitKit を直接使う土台の確認
 
-1 本。土台と同じ範囲で、GitKit の API をテストから直接呼ぶ。
+1 本。土台と同じ範囲で、GitKit の API をテストから直接呼ぶ。init → add → commit → log の 1 本:
 
 - `Repository.initialize` でリポジトリを作る
 - ファイルを書き、add する前は status 上で未追跡である
@@ -60,7 +60,7 @@ swift test
 
 ### Git LFS（オフライン）
 
-`GitLFS` と `LFSPointer`、`LFSObjectStore` 経由。ネットワークには出ない。lfs-test-server は使わない。
+`GitLFS` と `LFSPointer`、`LFSObjectStore` 経由。この節のテストはネットワークに出ない。
 
 - ポインタの生成と解析が公式形式に合う。`version https://git-lfs.github.com/spec/v1`、`oid sha256:` と小文字 64 桁、`size`。空ファイルや、形式に合わないバイト列はポインタにしない。
 - 実体を `.git/lfs/objects/OID[0:2]/OID[2:4]/OID`（ファイル名は oid 全体）に書き、読める。既にある oid は上書きしない。
@@ -69,9 +69,78 @@ swift test
 - ポインタだけ checkout し、格納に実体がないとき、作業ツリーはポインタのままである。格納にあれば実体になる。
 - ローカルな clone の `preparation` で `GitLFS.installFilter()` を呼ぶと、最初の checkout でも同じになる。オブジェクトをコピーしてから checkout すれば実体、無ければポインタ。
 
+### PAT の保存（メモリ実装）と `CredentialProvider`
+
+- 未保存の読み出しは nil。保存した文字列を読み出せる。前後の空白は除く。別の値で保存し直すと、読み出しは新しい値になる
+- 空白だけを保存しようとすると失敗し、既にあるトークンは残る。エラーの説明にトークン文字列は含まれない
+- 削除すると再び nil。未保存のまま削除しても失敗しない
+- 保存した PAT から作った `CredentialProvider` は、`CredentialKind.userPassword` のとき `Credentials.token` を返す。ユーザー名の既定は GitKit と同じ `x-access-token`。URL に別のユーザー名があっても同じ。呼び出した時点の保存内容を読む
+- 未保存のとき、読み出しに失敗したとき、user/password 以外（SSH 鍵やユーザー名だけ）を求められたときは nil
+- メモリ実装の `description` にトークン文字列は出ない
+- キーチェーン実装はこのコマンドでは動かさない。Linux では Security フレームワークを呼ばない
+
+### リモート（clone / fetch / pull / push）
+
+`LocalRepository` 経由。相手は一時ディレクトリの bare リポジトリで、URL は `file://`。CI からも、このコマンドからも、本物の GitHub には繋げない。pull は fetch のあと、GitKit の `Repository.merge(ref:fastForward:)` を `FastForwardMode.onlyFastForward` で呼ぶ。マージコミットは作らない。
+
+- bare を `file://` で clone すると、作業ツリーにファイルが来て、log にそのコミットが出る。もう一度 pull しても HEAD は動かない。
+- 別の clone がコミットを push したあと fetch すると、remote-tracking の ref がその SHA になる。HEAD と作業ツリーのファイルは fetch だけでは動かない。push したコミットは、新しい clone の log と作業ツリーから見える。
+- リモートだけが進んでいるとき、pull は fast-forward で HEAD をそのコミットに進め、作業ツリーのファイルが更新される。log にマージコミットは無い。もう一度 pull しても HEAD は動かない。
+- ローカルとリモートが分岐しているとき、pull は `RemoteGitError.notFastForward` で止まる。HEAD、現在ブランチ、作業ツリーは pull の前のまま。log に相手のコミットもマージコミットも増えない。`.git/MERGE_HEAD` は残らない。
+- fetch、push、fast-forward の pull では、進捗コールバックに空でない行が渡る。clone も同じコールバックを GitKit に渡す。`file://` の clone は、GitKit がローカル転送の進捗行を出さないので、行が空でも失敗にしない。`BGContinuedProcessingTask` への接続はここでは見ない。
+- 資格情報は `InMemoryPersonalAccessTokenStore` の `credentialProvider` を渡す。127.0.0.1 の HTTP が Basic 認証の 401 を返し続けるとき、clone / fetch / pull / push は `RemoteGitError.authenticationFailed` で止まる。プロバイダが呼ばれ、保存した PAT がユーザー名 `x-access-token` の Basic 認証に載る。エラーの説明にトークンは出ない。この HTTP は git の中身を返さない。本物の GitHub への認証と、HTTPS での clone / push は未検証。
+
+### Git LFS（転送）
+
+`LocalRepository` の clone と push。git の相手は `file://` の bare。LFS の相手は公式の [lfs-test-server](https://github.com/git-lfs/lfs-test-server)。コミットした `.lfsconfig` の `lfs.url` がサーバーを指す。認証はメモリ上の PAT から作った `CredentialProvider` で、ユーザー名は `x-access-token`。サーバーの Basic 認証のパスワードに同じ文字列を載せる。本物の GitHub LFS には繋げない。
+
+ピンは `github.com/git-lfs/lfs-test-server@v0.4.1-0.20251217053250-d27ad23fddc1`。Go 1.20 以上。`CGO_ENABLED=0` でビルドできる。
+
+`IOSGIT_LFS_TEST_URL` が無いとき、テストが PATH 上の `lfs-test-server` を一時ポートで起動する。管理ユーザーは `x-access-token`、パスワードはテスト内の文字列。手元では次で足りる。
+
+```sh
+GOBIN="$HOME/.local/bin" CGO_ENABLED=0 go install github.com/git-lfs/lfs-test-server@v0.4.1-0.20251217053250-d27ad23fddc1
+export PATH="$HOME/.local/bin:$PATH"
+cd Packages/IOSGitCore
+swift test
+```
+
+CI は先にサーバーを立て、環境変数を渡してから `swift test` する。自分で同じ形にするときは、別の端末でサーバーを起動し、テストの前に環境変数を出す。
+
+```sh
+export LFS_LISTEN=tcp://127.0.0.1:8080
+export LFS_HOST=127.0.0.1:8080
+export LFS_SCHEME=http
+export LFS_CONTENTPATH=/tmp/lfs-content
+export LFS_METADB=/tmp/lfs.db
+export LFS_ADMINUSER=x-access-token
+export LFS_ADMINPASS=lfs-test-token
+mkdir -p "$LFS_CONTENTPATH"
+lfs-test-server
+```
+
+```sh
+export IOSGIT_LFS_TEST_URL=http://127.0.0.1:8080
+export IOSGIT_LFS_TEST_USER=x-access-token
+export IOSGIT_LFS_TEST_PASSWORD=lfs-test-token
+cd Packages/IOSGitCore
+swift test
+```
+
+`LFS_ADMINUSER` と `LFS_ADMINPASS` を両方置くと、その組が Batch API とオブジェクトの GET / PUT の Basic 認証になる。どちらかが空だと管理画面が無く、既定では API も認証必須のままなので、テストは両方置く。
+
+確認すること:
+
+- LFS 管理のファイルを含むリポジトリを clone すると、実体が `.git/lfs/objects/OID[0:2]/OID[2:4]/OID` にあり、作業ツリーは実体、status はクリーンである。git オブジェクトはポインタのまま。別の clone でも同じ実体が取れる。相手だけが進んだあと pull すると、増えた LFS も実体になる。
+- 一度アップロードしたオブジェクトを含む次の push も通る。サーバーが upload アクションを省いても、git の push は続く。
+- ダウンロードに失敗すると、作業ツリーはポインタのまま残る。`unfetchedLFSFiles` にその path と oid と size が入り、`displayMessage` は「LFS(未取得)」。一部だけ失敗したときは、取れたファイルだけ実体になる。
+- 資格情報が違う、またはサーバーに届かないときは `LFSTransferError` で止まる。bare の `refs/heads/main` は増えない。エラーの説明にトークンは出ない。
+- ローカルの `lfs.url` は `.lfsconfig` より優先される。どちらも無い `file://` への push は `LFSTransferError.endpointNotFound` で、git は送らない。
+- GitHub の LFS が同じ fine-grained PAT で通るか、Contents の読み書き以外にどの権限が要るかは未検証。iPad で手確認する。公式ドキュメントに「LFS に fine-grained PAT を使える」と明記した一文は見つかっていない。
+
 アプリターゲットのコンパイルはこのコマンドでは行わない。SwiftUI のソースは Linux の `swift test` に含まれない。Xcode プロジェクトの再生成は `AGENTS.md` の XcodeGen 2.49.0 の手順で、`xcodegen generate` がプロジェクトファイルを書き出すことまでを見る。
 
-リモートと認証はこのコマンドでは確認しない。Git LFS の転送（Batch API、GitHub、lfs-test-server）も確認しない。そのテストはまだない。
+メモリ上の PAT 保存と `CredentialProvider`、`file://` の clone / fetch / pull / push、Git LFS のオフラインと lfs-test-server への転送はこのコマンドで確認する。キーチェーンへの実保存、設定画面、本物の GitHub への認証、GitHub への clone / fetch / pull / push、GitHub の LFS は確認しない。
 
 ### CI
 
@@ -84,12 +153,14 @@ swift test
 
 手順:
 
-1. `apt-get update` を実行し、`zlib1g-dev`、`libssl-dev`、`pkg-config`、`ca-certificates` を入れる。コンテナは root で動くので `sudo` は付けない。公式イメージには git、`pkg-config`、`zlib1g-dev` が既に入っている。`libssl-dev` は GitKit が OpenSSL を `dlopen` するためにここで入れる。
+1. `apt-get update` を実行し、`zlib1g-dev`、`libssl-dev`、`pkg-config`、`ca-certificates`、`golang-go` を入れる。コンテナは root で動くので `sudo` は付けない。公式イメージには git、`pkg-config`、`zlib1g-dev` が既に入っている。`libssl-dev` は GitKit が OpenSSL を `dlopen` するためにここで入れる。
 2. リポジトリをチェックアウトする。
-3. `Packages/IOSGitCore` で `swift build` を実行する。
-4. 同じディレクトリで `swift test` を実行する。
+3. `CGO_ENABLED=0 GOBIN=/usr/local/bin go install github.com/git-lfs/lfs-test-server@v0.4.1-0.20251217053250-d27ad23fddc1` で lfs-test-server を入れる。
+4. `Packages/IOSGitCore` で `swift build` を実行する。
+5. lfs-test-server を `127.0.0.1:8080` で起動する。`LFS_ADMINUSER` は `x-access-token`、`LFS_ADMINPASS` は CI 用の固定文字列。コンテンツとメタデータはランナーの一時ディレクトリに置く。
+6. `IOSGIT_LFS_TEST_URL`、`IOSGIT_LFS_TEST_USER`、`IOSGIT_LFS_TEST_PASSWORD` をそのサーバーに合わせ、同じディレクトリで `swift test` を実行する。
 
-通るのは「コマンド」にある init → add → commit → log、`LocalRepository` のローカル操作、ブランチ、壊れたリポジトリ、Documents のフォルダと git init、それに Git LFS のオフライン（ポインタ、オブジェクト格納、フィルタ、`.gitattributes`）。lfs-test-server は起動しない。`xcodegen` はこのワークフローでは走らない。
+通るのは init → add → commit → log、Documents のフォルダと git init、ローカル操作、壊れたリポジトリ、メモリ上の PAT 保存と `CredentialProvider`、`file://` の clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送。資格情報の git 側の確認は、テスト自身が 127.0.0.1 で返す 401 だけを見る。本物の GitHub には繋げない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証、GitHub の LFS はここでは見ない。
 
 ## iPad で手で確認する項目
 
@@ -102,6 +173,7 @@ Xcode でアプリをビルドし、iPadOS 26 の実機で見る。シミュレ�
 - 「新規」からフォルダを作ると、その場で git init され、一覧に git として出る。空の名前や既存の名前では作れない。
 - 未初期化のフォルダで「git init」すると、そのフォルダがリポジトリになる。
 - ファイルアプリからその Documents が見える (`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace`)。
+- 設定を開くと、fine-grained PAT を入力して保存できる。保存後は「保存済み」とだけ出て、トークン本体は再表示されない。削除すると未保存に戻る。画面とログに PAT は出ない。
 
 ### ローカル操作と壊れたリポジトリの表示
 
@@ -124,15 +196,17 @@ Xcode でアプリをビルドし、iPadOS 26 の実機で見る。シミュレ�
 - ファイルアプリからその Documents が見える (`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace`)。
 - `.git` を壊すと、開いた画面には「リポジトリが壊れている」だけが出る。修復の操作は出ない。
 - ローカル操作: init、status、add、unstage、commit、log、diff、ブランチの一覧・作成・切り替え。commit の前に、そのリポジトリの `user.name` と `user.email` を設定できる。未設定のままでは commit できない。
-- GitHub への clone、fetch、pull、push。pull は fast-forward のときだけ成功し、できないときはエラーで止まる。コンフリクト解決とマージはできない。
-- HTTPS の fine-grained PAT をキーチェーンに保存し、その PAT で GitHub への clone と push ができる。SSH と OAuth はない。
+- GitHub への clone、fetch、pull、push。pull は fast-forward のときだけ成功し、できないときはエラーで止まる。コンフリクト解決とマージはできない。Linux の `file://` では同じ成否を確認済み。GitHub 上での手確認は未実施。
+- HTTPS の fine-grained PAT をキーチェーンに保存し、アプリを起動し直しても「保存済み」のままである。その PAT で GitHub への clone と push ができる。SSH と OAuth はない。git 操作用の出発点は Contents の読み取り（clone / fetch）と書き込み（push）。公式ドキュメントに「LFS に fine-grained PAT を使える」と明記した一文は見つかっていない。LFS に追加の権限が要るかは未検証。この手確認は未実施。
 - 拡張子を LFS 管理に足すと `.gitattributes` に追記される。ポインタ化と、実体が無いときの作業ツリーは Linux の `swift test` で見る。この画面の操作は未実施。
-- clone で LFS の実体を全部取り、`.git/lfs/objects/` に置かれる。push の前に LFS アップロードが通る。
-- GitHub の LFS が、git と同じ fine-grained PAT で通る。clone で実体が取れ、push で実体が届く。
-- LFS のダウンロードに失敗したファイルはポインタのまま残り、「LFS(未取得)」と表示される。ポインタのまま残ることは Linux で見る。表示は未実施。
+- clone で LFS の実体を全部取り、`.git/lfs/objects/` に置かれる。push の前に LFS アップロードが通る。lfs-test-server では Linux の `swift test` で確認済み。GitHub の LFS では未実施。
+- GitHub の LFS が、git と同じ fine-grained PAT で通る。clone で実体が取れ、push で実体が届く。どの権限が要るかも未検証。
+- LFS のダウンロードに失敗したファイルはポインタのまま残り、「LFS(未取得)」と表示される。ポインタのまま残ることと、`LFSUnfetchedFile.displayMessage` が「LFS(未取得)」であることは Linux で見る。表示は未実施。
 - ファイルロックはできない。
 - 長い clone、push、LFS 転送で `BGContinuedProcessingTask` の進捗が出る。
 
 ## 未検証のもの
 
-上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも、iPad での起動も、ファイルアプリからの Documents 表示も未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。SwiftUI のソースは `swift test` に含まれない。ローカル操作のロジックと、壊れたリポジトリの型と表示用文言、Git LFS のオフライン（ポインタ、`.git/lfs/objects/`、clean / smudge、`.gitattributes`）は、そのテストで見る。画面に「リポジトリが壊れている」と出るか、著者未設定の commit を画面が止めるか、status、add、unstage、commit、log、diff、ブランチの作成と切り替えが iPad でできるかは未検証。GitHub の LFS、Batch API、lfs-test-server、「LFS(未取得)」の表示も未検証。
+上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも、iPad での起動も、ファイルアプリからの Documents 表示も未検証。設定画面、キーチェーンへの実保存、本物の GitHub への認証も未検証。画面に「リポジトリが壊れている」と出るか、著者未設定の commit を画面が止めるか、status、add、unstage、commit、log、diff、ブランチの作成と切り替えが iPad でできるかは未検証。本物の GitHub への clone / fetch / pull / push と、iPad でのそれらの操作と、`BGContinuedProcessingTask` の進捗は未検証。GitHub の LFS が同じ fine-grained PAT で通るか、必要な権限も未検証。「LFS(未取得)」の表示は未検証。
+
+Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`（メモリ上の PAT 保存と、`CredentialProvider` が `Credentials.token` を返すこと、ローカル操作、壊れたリポジトリの型と表示用文言、`file://` の bare に対する clone / fetch / pull / push、127.0.0.1 の 401 に PAT が渡ること、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送、ダウンロード失敗時にポインタが残り `displayMessage` が「LFS(未取得)」であること）、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は lfs-test-server を立ててから `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。CI は GitHub の git ホストにも GitHub の LFS にも繋げない。

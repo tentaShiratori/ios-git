@@ -24,7 +24,7 @@ SwiftPM に iPadOS 専用のプラットフォームはない。`Packages/IOSGit
 
 - `project.yml` — [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 の正本。
 - `ios-git.xcodeproj` — `project.yml` から生成してコミットする。手では編集しない。
-- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。
+- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、PAT の設定。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。リモート操作の画面と Git LFS の画面はまだない。
 - `App/Info.plist` — 生成物。`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を含む。
 
 バンドル ID は `jp.tentashiratori.ios-git`。deployment target は iOS / iPadOS 26。ターゲットは iPad 専用（`TARGETED_DEVICE_FAMILY` は iPad）。
@@ -66,11 +66,17 @@ pull は fast-forward のみ。fast-forward できなければエラーで止め
 
 ## 認証
 
-HTTPS + fine-grained PAT をキーチェーンに保存する。MVP に入れる。
+HTTPS + fine-grained PAT をキーチェーンに保存する。MVP に入れる。SSH と OAuth は入れない。
+
+保存先はプロトコルにする。アプリの実装はキーチェーンで、`App/` に置く。Linux のテストはメモリ実装で、Security フレームワークは呼ばない。設定画面で保存と削除ができる。保存したあとはトークン本体を出さず、「保存済み」とだけ示す。ログにも出さない。
+
+GitKit 2.21.0 の `CredentialProvider` に渡す値は `Credentials.token`（`CredentialProviders.token`）。ユーザー名の既定は `x-access-token`。GitHub の HTTPS ではパスワード欄に PAT を入れる。ユーザー名は認証には使われない。
+
+リモートの clone / push はこの保存とは別で、ここでは組み立てた `CredentialProvider` まで。
 
 ## Git LFS
 
-Git LFS も MVP に入れる。オフライン（ポインタ、ローカルの実体、フィルタ、`.gitattributes`）と、ネットワーク転送は分けて実装する。転送はこのオフライン部分には入らない。
+Git LFS も MVP に入れる。オフライン（ポインタ、ローカルの実体、フィルタ、`.gitattributes`）と、ネットワーク転送は分けて実装する。フィルタはダウンロードしない。転送は `LocalRepository` の clone / pull / push が行う。
 
 オフライン:
 
@@ -80,14 +86,16 @@ Git LFS も MVP に入れる。オフライン（ポインタ、ローカルの�
 - フィルタはプロセス全体のレジストリ。`LocalRepository` を作るときと開くときに `GitLFS.installFilter()` を呼ぶ。clone では GitKit の `clone(…preparation:)` が最初の checkout の前に渡すクロージャの中でも呼ぶ。
 - 「この拡張子を LFS で管理する」は `GitLFS.track(fileExtension:in:)`。`.gitattributes` へ `*.ext filter=lfs diff=lfs merge=lfs -text` を追記する。同じパターンが既に `filter=lfs` なら足さない。
 
-転送（後続）:
+転送:
 
-- [Batch API](https://github.com/git-lfs/git-lfs/blob/main/docs/api/batch.md) と basic 転送を使う。
-- clone のときに LFS オブジェクトを全部取る。
-- push の前に LFS のアップロードを必ず通す。libgit2 には pre-push フックがない。
-- ダウンロードに失敗したら、ポインタのまま置いて「LFS(未取得)」と表示する。表示は UI の issue。
-- LFS の認証は git と同じ PAT を使う。
-- 転送の Linux テストは、公式の [lfs-test-server](https://github.com/git-lfs/lfs-test-server) を使う。
+- [サーバー発見](https://github.com/git-lfs/git-lfs/blob/main/docs/api/server-discovery.md) と [Batch API](https://github.com/git-lfs/git-lfs/blob/main/docs/api/batch.md) に従う。転送アダプタは `basic` だけ。`Accept` と `Content-Type` は `application/vnd.git-lfs+json`。SSH の `git-lfs-authenticate` は使わない。
+- URL は、ローカルの `lfs.url`、`remote.<name>.lfsurl`、コミットまたは作業ツリーの `.lfsconfig`、HTTPS リモートからの推定（末尾が `.git` でなければ足して `/info/lfs`）の順。`file://` からは推定しない。
+- 認証は HTTP Basic。git と同じ `CredentialProvider` を使い、`Credentials.token` のユーザー名の既定は `x-access-token`、パスワードは PAT。アクションが `Authorization` を返すときはそれを優先し、別ホストには git の Basic を足さない。
+- clone のあと、および pull の fast-forward の前に、そのツリーのポインタを全部ダウンロードして `.git/lfs/objects/` に置く。GitKit の `preparation` は fetch より前なので、clone では checkout のあと、取れたパスだけ checkout し直して作業ツリーを実体にする。
+- push の前に、送るコミットが指す LFS でサーバーに無いものをアップロードする。libgit2 には pre-push フックがない。失敗したら git の push はしない。
+- ダウンロードに失敗したファイルはポインタのまま残す。`LFSUnfetchedFile.displayMessage` は「LFS(未取得)」。表示は UI の issue。
+- ファイルロックはしない。
+- 転送の Linux テストは、公式の [lfs-test-server](https://github.com/git-lfs/lfs-test-server) を使う。GitHub の LFS が同じ fine-grained PAT で通るか、必要な権限は未検証。
 
 ## ライセンス
 
@@ -104,8 +112,7 @@ libgit2 は GPLv2 + linking exception。リポジトリ直下に `NOTICE` を置
 
 ## この殻では実装しないもの
 
-次は MVP に入るが、アプリの殻にはまだない。別 issue にする。
+次は MVP に入るが、アプリの殻の画面にはまだない。PAT の保存と設定画面は殻にある。キーチェーンへの実保存と、その PAT での GitHub 認証は未検証。GitHub の LFS が同じ PAT で通るかも未検証。
 
-- リモート (clone / fetch / pull / push)
-- 認証 (PAT とキーチェーン)
-- Git LFS の画面、Batch API、転送。ポインタ、フィルタ、`.gitattributes` への追記は `Packages/IOSGitCore` の `GitLFS`
+- リモート操作の画面（clone / fetch / pull / push）。ロジックは `LocalRepository`
+- Git LFS の画面。ポインタ、フィルタ、`.gitattributes`、Batch API と basic 転送は `Packages/IOSGitCore`
