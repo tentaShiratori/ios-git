@@ -49,7 +49,9 @@ jobs:
         working-directory: Packages/IOSGitCore
         run: swift build
 
+      # コンテナジョブの既定シェルは sh。/dev/tcp は bash にあるので、待受確認は bash で行う。
       - name: Test
+        shell: bash
         working-directory: Packages/IOSGitCore
         env:
           LFS_LISTEN: tcp://127.0.0.1:8080
@@ -85,5 +87,8 @@ jobs:
           swift test
           status=$?
           set -e
+          if [ "$status" != 0 ]; then
+            cat /tmp/lfs-test-server.log
+          fi
           kill "$server_pid" || true
           exit "$status"

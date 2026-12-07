@@ -157,7 +157,7 @@ swift test
 2. リポジトリをチェックアウトする。
 3. `CGO_ENABLED=0 GOBIN=/usr/local/bin go install github.com/git-lfs/lfs-test-server@v0.4.1-0.20251217053250-d27ad23fddc1` で lfs-test-server を入れる。
 4. `Packages/IOSGitCore` で `swift build` を実行する。
-5. lfs-test-server を `127.0.0.1:8080` で起動する。`LFS_ADMINUSER` は `x-access-token`、`LFS_ADMINPASS` は CI 用の固定文字列。コンテンツとメタデータはランナーの一時ディレクトリに置く。
+5. lfs-test-server を `127.0.0.1:8080` で起動する。`LFS_ADMINUSER` は `x-access-token`、`LFS_ADMINPASS` は CI 用の固定文字列。コンテンツとメタデータはランナーの一時ディレクトリに置く。待受の確認は bash の `/dev/tcp` で行う。コンテナジョブの既定シェルは `sh` なので、この step は `shell: bash` にする。
 6. `IOSGIT_LFS_TEST_URL`、`IOSGIT_LFS_TEST_USER`、`IOSGIT_LFS_TEST_PASSWORD` をそのサーバーに合わせ、同じディレクトリで `swift test` を実行する。
 
 通るのは init → add → commit → log、Documents のフォルダと git init、ローカル操作、壊れたリポジトリ、メモリ上の PAT 保存と `CredentialProvider`、`file://` の clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送。資格情報の git 側の確認は、テスト自身が 127.0.0.1 で返す 401 だけを見る。本物の GitHub には繋げない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証、GitHub の LFS はここでは見ない。
