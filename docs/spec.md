@@ -6,7 +6,9 @@ iPad 上で、アプリの中に作ったフォルダを git 管理する自分�
 
 アプリの Documents の中に作ったフォルダだけを扱う。ファイルアプリから見えるようにする。Info.plist に `UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を入れる。
 
-`.git` が他のアプリに壊されるリスクは受け入れる。壊れたら「リポジトリが壊れている」と表示するだけにする。
+`.git` が他のアプリに壊されるリスクは受け入れる。壊れたら「リポジトリが壊れている」と表示するだけにする。修復、再初期化、`.git` の隔離はしない。
+
+次を壊れたリポジトリとする。`.git` がない。`.git` が空か、ディレクトリでないなどの不正な届け物。`HEAD` や objects が欠けて、開けない、または履歴を読めない。判定は `LocalRepository.open(at:)` が行い、`RepositoryError.broken` を投げる。表示用の文言は、そのエラーの `displayMessage` から得る「リポジトリが壊れている」に固定する。認証失敗や fast-forward できない pull のような操作エラーは別の型で、このケースにしない。
 
 ## UI
 

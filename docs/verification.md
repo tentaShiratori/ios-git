@@ -1,6 +1,6 @@
 # 確認方法
 
-Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には、メモリ上の PAT 保存と、保存した PAT から作った `CredentialProvider` が `Credentials.token` を返すことの確認を含む。設定画面、キーチェーンへの実保存、GitHub への認証、実機、リモート、LFS は iPad で手で確認する。アプリの殻のソースはある。Xcode と iPad ではまだ見ていない。
+Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には、メモリ上の PAT 保存と、保存した PAT から作った `CredentialProvider` が `Credentials.token` を返すことの確認、ローカル操作、壊れたリポジトリの確認を含む。設定画面、キーチェーンへの実保存、GitHub への認証、実機、リモート、LFS は iPad で手で確認する。アプリの殻のソースはある。Xcode と iPad ではまだ見ていない。
 
 ## Linux
 
@@ -18,7 +18,11 @@ swift build
 swift test
 ```
 
-`swift test` が通ること。一時ディレクトリに対して次を確認する。
+`swift test` が通ること。テストは一時ディレクトリに対して行う。アサーションは公開した操作の結果（status、log、diff のテキスト、作業ツリー上のファイル内容、commit の成否、ブランチ一覧、現在ブランチ、ブランチ作成と切り替えの成否、`open` の成否、壊れたリポジトリのエラーとその表示用文言）と、作業ツリーおよび `.git/HEAD` のファイル内容に対して行う。パッケージ内部の私的な状態は見ない。修復していないことは、壊した `.git` が開いたあともそのまま残っていることで見る。PAT のテストは公開した保存プロトコルと、返った `Credentials` を見る。
+
+### GitKit を直接使う土台の確認
+
+1 本。土台と同じ範囲で、GitKit の API をテストから直接呼ぶ。
 
 init → add → commit → log の 1 本:
 
@@ -29,13 +33,34 @@ init → add → commit → log の 1 本:
 - そのパスで絞った `log` に同じコミットが出る（ファイルが履歴に入っている）
 - commit のあと status はクリーンで、そのパスは未追跡ではない
 
-Documents のフォルダと公開した git init:
+### Documents のフォルダと公開した git init
 
 - `IOSGitCore.initializeRepository`（中で `Repository.initialize`）が `.git` を作り、`HEAD` が指定した初期ブランチを指す。既定は `main`。同じパスでもう一度呼ぶと失敗する
 - フォルダ一覧はファイルと隠しディレクトリを含めず、名前順になる。`.git` があるフォルダはリポジトリとして示す
 - 新規フォルダの作成とその場での git init。空の名前、`/` を含む名前、既存の名前は失敗し、親の外にはディレクトリを作らない
 
-PAT の保存（メモリ実装）と `CredentialProvider`:
+### アプリが呼ぶローカル操作
+
+`LocalRepository` 経由。著者はリポジトリの `user.name` と `user.email` をテストが明示的に書く。ホストの git 設定（グローバルな `user.name` / `user.email`）や `GIT_AUTHOR_*` / `GIT_COMMITTER_*` には依存しない。
+
+- 未追跡ファイルが status に出る。add するとステージされ、unstage すると再びステージされていない。unstage はインデックスだけを戻し、作業ツリーの内容は残る。追跡済みファイルのステージ済み変更を unstage したときも、作業ツリーは HEAD の内容に戻らない。
+- `user.name` / `user.email` を設定して commit すると、log にメッセージとその著者が出る。どちらかが無い、または空白だけだと commit は失敗し、log は増えない。
+- 変更を commit したあと、前のコミットへの diff にその変更が出る。作業ツリーとインデックスの差分も取れ、ステージするとその差分からは消える。
+- コミットがあるリポジトリでブランチを作ると、一覧にその名前が出て、現在ブランチになる。同名のローカルブランチがあるときは作成は失敗し、現在ブランチは変わらない。
+- 別ブランチでコミットしたあと元のブランチへ切り替えると、作業ツリーのファイルと log がそのブランチの内容に戻る。ローカルブランチではない名前へは切り替えない。作業ツリーの変更で安全にチェックアウトできないときは失敗し、作業ツリーと現在ブランチは残る。強制はしない。
+
+### 壊れたリポジトリ
+
+`LocalRepository.open(at:)` 経由。表示用の文言は、投げられた `RepositoryError.broken` の `displayMessage` を見る。
+
+- コミットが無いリポジトリも、コミットがあるリポジトリも開ける。開いたあとの log、現在ブランチ、status は、そのリポジトリの内容と一致する。
+- `.git` が無いディレクトリを開くと `RepositoryError.broken` になる。`.git` は作られない。
+- `.git` を消したディレクトリ、空の `.git`、ファイルに置き換えた `.git`、`HEAD` を消したか壊したディレクトリ、`objects` を消したか空にしたディレクトリ、HEAD が指すオブジェクトを消したディレクトリを開くと `RepositoryError.broken` になる。もう一度開いても同じで、壊した届け物は残る。修復、再初期化、隔離はしない。
+- そのエラーの `displayMessage` は「リポジトリが壊れている」。
+- 親リポジトリの中にある、`.git` が無いか空のフォルダは、親を開かない。
+- 著者未設定の commit は `LocalGitError` のままで、壊れたリポジトリにはしない。そのフォルダは開ける。
+
+### PAT の保存（メモリ実装）と `CredentialProvider`
 
 - 未保存の読み出しは nil。保存した文字列を読み出せる。前後の空白は除く。別の値で保存し直すと、読み出しは新しい値になる
 - 空白だけを保存しようとすると失敗し、既にあるトークンは残る。エラーの説明にトークン文字列は含まれない
@@ -44,8 +69,6 @@ PAT の保存（メモリ実装）と `CredentialProvider`:
 - 未保存のとき、読み出しに失敗したとき、user/password 以外（SSH 鍵やユーザー名だけ）を求められたときは nil
 - メモリ実装の `description` にトークン文字列は出ない
 - キーチェーン実装はこのコマンドでは動かさない。Linux では Security フレームワークを呼ばない
-
-アサーションは log と status と、作業ツリーおよび `.git/HEAD` のファイル内容に対して行う。パッケージ内部の私的な状態は見ない。PAT のテストは公開した保存プロトコルと、返った `Credentials` を見る。
 
 アプリターゲットのコンパイルはこのコマンドでは行わない。SwiftUI のソースは Linux の `swift test` に含まれない。Xcode プロジェクトの再生成は `AGENTS.md` の XcodeGen 2.49.0 の手順で、`xcodegen generate` がプロジェクトファイルを書き出すことまでを見る。
 
@@ -67,7 +90,7 @@ PAT の保存（メモリ実装）と `CredentialProvider`:
 3. `Packages/IOSGitCore` で `swift build` を実行する。
 4. 同じディレクトリで `swift test` を実行する。
 
-通るのは「コマンド」にある init → add → commit → log と、Documents のフォルダと git init と、メモリ上の PAT 保存と `CredentialProvider`。lfs-test-server は起動しない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証はここでは見ない。
+通るのは「コマンド」にある init → add → commit → log と、Documents のフォルダと git init と、ローカル操作と、壊れたリポジトリと、メモリ上の PAT 保存と `CredentialProvider`。lfs-test-server は起動しない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証はここでは見ない。
 
 ## iPad で手で確認する項目
 
@@ -100,4 +123,4 @@ Xcode でアプリをビルドし、iPadOS 26 の実機で見る。シミュレ�
 
 ## 未検証のもの
 
-上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも、iPad での起動も、ファイルアプリからの Documents 表示も未検証。設定画面、キーチェーンへの実保存、本物の GitHub への認証も未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`（メモリ上の PAT 保存と、`CredentialProvider` が `Credentials.token` を返すことを含む）、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。
+上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも、iPad での起動も、ファイルアプリからの Documents 表示も未検証。設定画面、キーチェーンへの実保存、本物の GitHub への認証も未検証。画面に「リポジトリが壊れている」と出るかは iPad で未検証。iPad 上での init、status、add、unstage、commit、log、diff、ブランチの作成と切り替え、壊れたリポジトリの表示は未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`（メモリ上の PAT 保存と、`CredentialProvider` が `Credentials.token` を返すこと、ローカル操作、壊れたリポジトリの型と表示用文言を含む）、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。
