@@ -1,6 +1,6 @@
 # 確認方法
 
-Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には、ローカル操作、壊れたリポジトリ、メモリ上の PAT 保存と `CredentialProvider`、`file://` の bare に対する clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送を含む。設定画面、キーチェーンへの実保存、GitHub への認証、本物の GitHub の git と LFS、実機は iPad で手で確認する。アプリの殻のソースはある。Xcode と iPad ではまだ見ていない。
+Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には、ローカル操作、壊れたリポジトリ、メモリ上の PAT 保存と `CredentialProvider`、`file://` の bare に対する clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送を含む。設定画面、キーチェーンへの実保存、GitHub への認証、本物の GitHub の git と LFS、実機の操作は、下の「iPad で上から順に確認する」で手で見る。実施日、iPadOS の版、合否、メモの欄がある。結果は未実施のまま置いてある。実施するのはオーナーで、このリストを整える作業では Xcode も iPad も動かしていない。
 
 ## Linux
 
@@ -163,74 +163,219 @@ swift test
 
 通るのは init → add → commit → log、Documents のフォルダと git init、ローカル操作、壊れたリポジトリ、メモリ上の PAT 保存と `CredentialProvider`、`file://` の clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送。資格情報の git 側の確認は、テスト自身が 127.0.0.1 で返す 401 だけを見る。本物の GitHub には繋げない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証、GitHub の LFS はここでは見ない。
 
-## iPad で手で確認する項目
+## 実施記録
 
-Xcode でアプリをビルドし、iPadOS 26 の実機で見る。シミュレータだけではファイルアプリ連携とバックグラウンド転送は足りない。
+iPad での手確認はオーナーが行う。このリストを整えた時点では、下の「結果」はすべて未実施。実施した行だけ、結果を `合格` または `不合格` に書き換え、メモを足す。不合格のときは、出た文言と、期待と違った点を書く。トークン本体は書かない。実装の穴をこのファイルの中で直す作業にはしない。
 
-このアプリの殻について、次は未実施。issue の実装では iPad も Xcode も動かしていない。
+| 項目 | 記入 |
+| --- | --- |
+| 実施日 | |
+| 実施者 | |
+| iPad の機種 | |
+| iPadOS の版 | |
+| Xcode の版 | |
+| Mac の macOS | |
+| 全体の合否 | 未実施 |
+| メモ | |
 
-- Xcode で `ios-git.xcodeproj` を開き、iPad 向けにビルドできる。ターゲットは iPad 専用（`TARGETED_DEVICE_FAMILY` は iPad）。deployment target は iPadOS 26。
-- 起動すると、アプリの Documents にあるフォルダが一覧される。ファイルと隠しディレクトリは出ない。
-- 「新規」からフォルダを作ると、その場で git init され、一覧に git として出る。空の名前や既存の名前では作れない。
-- 未初期化のフォルダで「git init」すると、そのフォルダがリポジトリになる。
-- ファイルアプリからその Documents が見える (`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace`)。
-- 設定を開くと、fine-grained PAT を入力して保存できる。保存後は「保存済み」とだけ出て、トークン本体は再表示されない。削除すると未保存に戻る。画面とログに PAT は出ない。
+## iPad で上から順に確認する
 
-### ローカル操作と壊れたリポジトリの表示
+手元の Mac の Xcode と、iPadOS 26 の実機で、この節を上から順にやる。シミュレータだけではファイルアプリとバックグラウンド継続は足りない。Xcode も iPad も、このリストを書いた環境には無い。結果を埋めずに合格とは書かない。
 
-開いたリポジトリの画面について、次は未実施。この issue の実装では iPad も Xcode も動かしていない。
+転送が長い手順（4 と 5）では、その場で節 6 も埋める。節 6 を先に読んでから clone を押す。
 
-- `.git` があるフォルダを開くと、状態、履歴、差分、ブランチ、リモート、LFS の画面が出る。ローカル操作は `LocalRepository` の status、add、unstage、commit、log、diff、`localBranches`、`currentBranch`、`createBranch`、`switchBranch` を呼ぶ。リモートと LFS は次の節。
-- 状態の画面で、未追跡と未ステージの変更は add でき、ステージ済みは unstage できる。unstage のあと、作業ツリーのファイルは残る。
-- 著者の欄に `user.name` と `user.email` を入力して保存すると、そのリポジトリの設定になる。入力してコミットすると、その著者で commit され、履歴にメッセージと著者が出る。
-- `user.name` または `user.email` が空、または空白だけのままコミットすると、「著者を設定してください」と出て、コミットは増えない。
-- 履歴に commit の件名、著者、SHA の先頭が出る。差分は作業ツリーとインデックス、または履歴から選んだ 2 つのコミットを比べる。
-- ブランチの一覧に現在のブランチが分かる。新しい名前で作成すると、そのブランチへ切り替わる。同名のときは「既にあります」と出て、現在のブランチは変わらない。一覧にある別のブランチへ切り替えられる。作業ツリーの変更で切り替えられないときは、強制せずにエラーが出て、現在のブランチと作業ツリーは残る。
-- `.git` が空、ファイル、`HEAD` や objects が欠けているフォルダを開くと、画面に「リポジトリが壊れている」だけが出る。修復、再初期化、`.git` を隔離する操作は出ない。この文言は `RepositoryError.broken` の `displayMessage`。
-- `.git` が無いフォルダは、この画面を開かず「git init」のままである。
-- 状態、履歴、差分、ブランチの画面に拡張子の追跡は無い。リモートは「リモート」、LFS は「LFS」。状態の一覧では、未取得のパスに `LFSUnfetchedFile.displayMessage` を足す。
+用意するもの:
 
-### リモート操作とバックグラウンド進捗
+- Xcode 26。iPadOS 26 の実機に入れられること。
+- 自分の Apple Development Team。`project.yml` の `CODE_SIGN_STYLE` は Automatic。チーム ID はリポジトリに書いていない。
+- GitHub の fine-grained PAT。出発点は Contents の読み取り（clone / fetch）と書き込み（push）。権限の実測は節 5 に書く。トークンは画面のメモにも、このファイルにも残さない。
+- 自分が push できる GitHub リポジトリが 2 つあるとよい。1 つは小さいテキストだけ。もう 1 つは Git LFS のファイルを含むか、節 5 で足す。
 
-clone、fetch、pull、push の画面について、次は未実施。この issue の実装では iPad も Xcode も動かしていない。Linux の `swift test` は SwiftUI と `BGContinuedProcessingTask` を実行しない。
+### 1. Xcode でビルドする
 
-- Documents の「clone」から、GitHub の HTTPS URL（`https://github.com/owner/repo` または末尾 `.git`）とフォルダ名を入れて clone できる。`http`、SSH、GitHub 以外のホスト、トークンを含む URL は「GitHub の HTTPS URL を入力してください」と出て、clone しない。
-- PAT が未保存のときは clone、fetch、pull、push を始めず、設定を開く導線が出る。保存後は「保存済み」とだけ出て、トークンは出ない。呼び出しは #9 のキーチェーン保存と `credentialProvider`。
-- 開いたリポジトリの「リモート」で、リモート名（既定 `origin`）に対して fetch、pull、push ができる。呼び出しは `LocalRepository` の fetch、pull、push。
-- pull が fast-forward できたときは HEAD が進む。既に最新なら「最新です」と出る。`RemoteGitError.notFastForward` のときは「fast-forward できないので止めました」と出て止まり、マージやコンフリクト解決の操作は出ない。
-- clone、pull、push は、ボタンを押したあとフォアグラウンドで `BGContinuedProcessingTask` を登録して提出する。識別子は `jp.tentashiratori.ios-git.transfer.` に一意な接尾辞を足したもので、Info.plist の `BGTaskSchedulerPermittedIdentifiers` は `jp.tentashiratori.ios-git.transfer.*`。進捗行は `ProgressReporting` の `progress` と画面の進捗に載る。システムの表示からキャンセルすると expiration handler が立ち、戻ったところで `setTaskCompleted(success: false)` になり、画面は「キャンセルしました」になる。
-- アプリを切り替えても clone、pull、push の進捗がシステムに残り、キャンセルできる。fetch は LFS を取得しないので、この継続処理には載せない。pull は LFS の取得を含むので載せる。LFS の行は「LFS を取得しています: N%」と「LFS を送信しています: N%」で、git の進捗と同じ `progress` に渡る。
-- git の転送に GPU は使わない。Background GPU Access の capability は付けていない。`UIBackgroundModes` も付けていない。公式の手順記事と WWDC25 session 227 は、この API に `UIBackgroundModes` が要るとは書いていない。実機が無ければ、plist の識別子が無いと提出が失敗するか、`UIBackgroundModes` が別途要るかは未検証。
-- GitKit の進捗コールバックは転送を中断しない。キャンセルのあと、進行中の clone や push がすぐ止まるかは未検証。呼び出しが戻ってから失敗として完了する。
+1. このリポジトリの `ios-git.xcodeproj` を Xcode で開く。正本は `project.yml`。`.xcodeproj` と `App/Info.plist` は手で編集しない。
+2. Signing & Capabilities で自分の Development Team を選ぶ。バンドル ID は `jp.tentashiratori.ios-git`。自分のチームでこの ID が使えず、入れられないときはメモにそう書き、ID は変えない。以降の行は未実施のまま残す。
+3. 実行先を iPad の実機にする。Scheme は `ios-git`。
+4. Run する。
 
-製品全体として、あとから手で確認するもの:
+| ID | 確認 | 結果 | メモ |
+| --- | --- | --- | --- |
+| 1.1 | `ios-git.xcodeproj` が開き、iPad 実機向けにビルドして起動できる。deployment target は iPadOS 26.0 | 未実施 | |
+| 1.2 | 実行先は iPad だけである。iPhone、Mac Catalyst、Mac Designed for iPad は出ない（`TARGETED_DEVICE_FAMILY` は iPad） | 未実施 | |
+| 1.3 | 起動した UI は SwiftUI で、タイトルは「Documents」 | 未実施 | |
+| 1.4 | アプリアイコンは置いていない。空のアイコンやアイコン未設定の警告だけで、ビルド失敗にはしない | 未実施 | |
+| 1.5 | Signing & Capabilities に Background GPU Access は無い。ビルドされた Info.plist に `UIBackgroundModes` は無い。`BGTaskSchedulerPermittedIdentifiers` は `jp.tentashiratori.ios-git.transfer.*` | 未実施 | |
 
-- アプリが iPadOS 26 で起動する。UI は SwiftUI。
-- 扱えるのはアプリの Documents の中に作ったフォルダだけである。
-- ファイルアプリからその Documents が見える (`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace`)。
-- `.git` を壊すと、開いた画面には「リポジトリが壊れている」だけが出る。修復の操作は出ない。
-- ローカル操作: init、status、add、unstage、commit、log、diff、ブランチの一覧・作成・切り替え。commit の前に、そのリポジトリの `user.name` と `user.email` を設定できる。未設定のままでは commit できない。
-- GitHub への clone、fetch、pull、push。pull は fast-forward のときだけ成功し、できないときはエラーで止まる。コンフリクト解決とマージはできない。Linux の `file://` では同じ成否を確認済み。GitHub 上での手確認は未実施。
-- HTTPS の fine-grained PAT をキーチェーンに保存し、アプリを起動し直しても「保存済み」のままである。その PAT で GitHub への clone と push ができる。SSH と OAuth はない。git 操作用の出発点は Contents の読み取り（clone / fetch）と書き込み（push）。公式ドキュメントに「LFS に fine-grained PAT を使える」と明記した一文は見つかっていない。LFS に追加の権限が要るかは未検証。この手確認は未実施。
-- 拡張子を LFS 管理に足すと `.gitattributes` に追記される。ポインタ化と、実体が無いときの作業ツリーは Linux の `swift test` で見る。画面の操作は下の「Git LFS の画面」。未実施。
-- clone で LFS の実体を全部取り、`.git/lfs/objects/` に置かれる。push の前に LFS アップロードが通る。lfs-test-server では Linux の `swift test` で確認済み。GitHub の LFS では未実施。
-- GitHub の LFS が、git と同じ fine-grained PAT で通る。clone で実体が取れ、push で実体が届く。どの権限が要るかも未検証。
-- LFS のダウンロードに失敗したファイルはポインタのまま残り、「LFS(未取得)」と表示される。ポインタのまま残ること、`LFSUnfetchedFile.displayMessage` が「LFS(未取得)」であること、開いたあとの `reloadUnfetchedLFSFiles()` が同じ一覧を返すことは Linux で見る。画面の表示は未実施。
-- ファイルロックはできない。画面にも出さない。
-- 長い clone、pull、push で `BGContinuedProcessingTask` の進捗が出て、アプリを切り替えても残り、キャンセルできる。LFS の取得と送信の行は、同じ `ContinuedGitTransfer` の `progress` に渡る。行がコールバックへ出ることは Linux の `swift test` で見る。システムの進捗表示は未実施。
+### 2. ローカルパッケージを解決する
 
-### Git LFS の画面
+Xcode がパッケージ解決を終えるまで待つ。ネットワークが要る。ローカルパッケージのパスは `Packages/IOSGitCore`。依存の GitKit は exact 2.21.0。`Packages/IOSGitCore/Package.resolved` の revision は `04d436dcbc63c2b07090c6813fded372958b716c`。
 
-拡張子の追跡と「LFS(未取得)」について、次は未実施。この issue の実装では iPad も Xcode も動かしていない。
+| ID | 確認 | 結果 | メモ |
+| --- | --- | --- | --- |
+| 2.1 | プロジェクトにローカルの IOSGitCore が出る。場所は `Packages/IOSGitCore` で、別のコピーやリモート URL ではない | 未実施 | |
+| 2.2 | GitKit が 2.21.0 で解決され、解決エラーでアプリのビルドが止まらない | 未実施 | |
+| 2.3 | `App/` の SwiftUI と `App/ContinuedGitTransfer.swift`（BackgroundTasks）が、このターゲットのビルドに含まれる | 未実施 | |
 
-- 開いたリポジトリの「LFS」で拡張子を入れ、「この拡張子を LFS で管理する」を押すと `GitLFS.track(fileExtension:in:)` が呼ばれ、`.gitattributes` に `*.ext filter=lfs diff=lfs merge=lfs -text` が足される。`bin`、`.bin`、`*.bin` は同じ行になる。同じパターンが既に `filter=lfs` なら足さない。空や `/` を含む拡張子は「拡張子として使えません」と出て、ファイルは増えない。
-- 作業ツリーがポインタのままのファイルは、「LFS」の未取得一覧にパスと「LFS(未取得)」が出る。文言は `LFSUnfetchedFile.displayMessage`。開くときに `reloadUnfetchedLFSFiles()` を呼ぶ。状態の一覧に同じパスがあれば、キャプションにも同じ文言を足す。
-- pull の完了メッセージに、取れなかったパスと「LFS(未取得)」が出る。clone のあとフォルダを開いても、同じ一覧が出る。
-- ファイルロックのボタンや説明は出ない。
-- clone と push に含まれる LFS、および pull の LFS 取得は `ContinuedGitTransfer`（`BGContinuedProcessingTask`）の進捗になる。行は「LFS を取得しています: N%」「LFS を送信しています: N%」。fetch はこの継続処理に載せない。
+### 3. 各画面
+
+壊す試験は、GitHub から clone したフォルダではなく、この節で作った捨てフォルダで行う。
+
+#### Documents と git init
+
+| ID | 確認 | 結果 | メモ |
+| --- | --- | --- | --- |
+| 3.1 | 一覧に出るのは Documents の中のフォルダだけである。ファイルと、名前が `.` で始まるディレクトリは出ない。Documents の外は扱わない | 未実施 | |
+| 3.2 | フォルダが無いときは「フォルダがありません」と出る | 未実施 | |
+| 3.3 | 「新規」で名前を入れて「作成して git init」すると、一覧にそのフォルダが「git」として出る。開くと「ブランチ」の現在は `main` | 未実施 | |
+| 3.4 | フォルダ名が空のときは「作成して git init」が押せない。`/` を含む名前は「「（名前）」はフォルダ名に使えません」と出て、作られない。既存の名前は「「（名前）」は既にあります」と出て、作られない | 未実施 | |
+| 3.5 | ファイルアプリなどから Documents に未初期化のフォルダを置くと、一覧は「未初期化」と「git init」になる。押すとそのフォルダがリポジトリになる | 未実施 | |
+| 3.6 | `.git` がファイルのフォルダは「git init」にならず、開くと 3.15 の壊れた表示になる。git init で置き換えない | 未実施 | |
+
+#### ローカル操作
+
+「git」のフォルダを開く。上の切り替いは「状態」「履歴」「差分」「ブランチ」「リモート」「LFS」。
+
+| ID | 確認 | 結果 | メモ |
+| --- | --- | --- | --- |
+| 3.7 | 作業ツリーにファイルを足すと、「状態」にパスと「未追跡」が出て「add」できる。add のあとキャプションは「ステージ済み」。unstage のあと作業ツリーのファイルは残り、HEAD の内容には戻らない | 未実施 | |
+| 3.8 | 「著者」に `user.name` と `user.email` を入れて「保存」すると、そのリポジトリの設定になる。メッセージを入れて「コミット」すると、その著者で commit される | 未実施 | |
+| 3.9 | どちらかが空、または空白だけのまま「コミット」すると、タイトル「著者を設定してください」が出て、履歴は増えない。メッセージが空のときは「コミット」が押せない | 未実施 | |
+| 3.10 | 「履歴」に件名、`著者名 <email>`、SHA の先頭 7 文字が出る。コミットが無いときは「履歴がありません」 | 未実施 | |
+| 3.11 | 「差分」の「作業ツリー」は、作業ツリーとインデックスの差分である。add するとその差分から消える。コミットが 2 つ以上あるとき、「コミット」で選んだ 2 つを比べると、そのあいだの変更が出る | 未実施 | |
+| 3.12 | 「ブランチ」に現在のブランチが「現在」と分かる。新しい名前で「作成」すると、そのブランチへ切り替わる。同名のときは「既にあります」と出て、現在のブランチは変わらない | 未実施 | |
+| 3.13 | 一覧の別ブランチへ「切り替え」できる。切り替えると作業ツリーと履歴がそのブランチの内容になる。作業ツリーに変更があるときは「作業ツリーに変更があるため、「（名前）」へは切り替えられません」と出て、強制の操作は無く、現在のブランチとファイルは残る | 未実施 | |
+| 3.14 | ブランチの削除とリネームは無い | 未実施 | |
+
+#### 壊れたリポジトリ
+
+捨てフォルダで行う。ファイルアプリ、または Mac の Finder で iPad の Documents を開き、隠し項目を表示して `.git` を触る。
+
+| ID | 確認 | 結果 | メモ |
+| --- | --- | --- | --- |
+| 3.15 | `.git` が空、`.git` がファイル、`HEAD` が無い、`objects` が無い、のいずれかでフォルダを開き直す（または開いた画面を引き下げて更新する）と、「リポジトリが壊れている」だけが出る。修復、再初期化、`.git` を隔離する操作は出ない | 未実施 | |
+| 3.16 | `.git` が無いフォルダは、この画面を開かず「未初期化」と「git init」のままである | 未実施 | |
+
+#### 設定とキーチェーン
+
+一覧の「設定」。保存先はキーチェーン（サービス `jp.tentashiratori.ios-git`、アカウント `github-fine-grained-pat`、この端末だけ、iCloud には同期しない）。
+
+| ID | 確認 | 結果 | メモ |
+| --- | --- | --- | --- |
+| 3.17 | fine-grained PAT を入力して「保存」すると「保存済み」だけになり、トークンは再表示されない。SecureField に戻らない | 未実施 | |
+| 3.18 | アプリを終了して起動し直しても「保存済み」のままである。キーチェーンから読んでいること、この確認で見る | 未実施 | |
+| 3.19 | 「削除」の確認のあと未保存に戻り、入力欄が出る。もう一度保存できる。画面、アラート、見えるログにトークン本体は出ない | 未実施 | |
+| 3.20 | 設定に SSH 鍵や OAuth の入力は無い。説明は HTTPS のパスワード欄と、ユーザー名 `x-access-token` だけである | 未実施 | |
+
+節 4 の前に、使う PAT を保存し直して「保存済み」にしておく。
+
+#### 画面に無いもの
+
+各画面を見たときに、次が無いこと。
+
+| ID | 確認 | 結果 | メモ |
+| --- | --- | --- | --- |
+| 3.21 | マージのボタンや、コンフリクトを解消する操作は、どの画面にも無い | 未実施 | |
+| 3.22 | 「LFS」にファイルロックのボタンや説明は無い | 未実施 | |
+| 3.23 | 状態、履歴、差分、ブランチに、拡張子を LFS へ足す操作は無い。拡張子は「LFS」だけ | 未実施 | |
+
+### 4. GitHub で clone / fetch / pull / push する
+
+PAT は節 3 で保存済みにする。相手は GitHub の HTTPS。Linux の `swift test` が確認しているのは `file://` の bare と、127.0.0.1 の 401 だけなので、この節はそれとは別である。
+
+clone を押す前に節 6 を読む。長い転送の進捗とキャンセルは、この節の操作のあいだに節 6 へ書く。
+
+1. Documents の「clone」を開く。
+2. `https://github.com/owner/repo` または末尾が `.git` の同じ形を入れる。フォルダ名は URL から入る。必要なら直す。
+3. 「clone」を押す。
+4. 同じリポジトリをもう一つのフォルダにも clone する。
+5. 一方でファイルを足してコミットし、「リモート」（既定の名前は `origin`）の「push」を押す。
+6. もう一方で「fetch」し、作業ツリーが fetch だけでは動かないことを見る。続けて「pull」する。
+7. 両方で別々のコミットを作ってから pull し、fast-forward できないときに止まることを見る。
+
+| ID | 確認 | 結果 | メモ |
+| --- | --- | --- | --- |
+| 4.1 | PAT が未保存のとき、clone の画面は「fine-grained PAT が未保存です。clone の前に設定してください。」と「設定を開く」が出て、「clone」は押せない。リモートの fetch / pull / push も「設定を開く」が出て、ボタンは押せない。トークンは出ない | 未実施 | |
+| 4.2 | `http://`、`git@github.com:...`、GitHub 以外のホスト、ユーザー名やトークンを含む URL は「GitHub の HTTPS URL を入力してください」と出て、clone しない | 未実施 | |
+| 4.3 | `https://github.com/owner/repo` と、末尾 `.git` の URL で clone でき、一覧に「git」として出る。作業ツリーにファイルが来る | 未実施 | |
+| 4.4 | 保存した PAT で push できる。認証に失敗したときは「認証に失敗しました」と出て、文言にトークンは含まれない | 未実施 | |
+| 4.5 | fetch の完了は「fetch しました」。履歴と作業ツリーのファイルは fetch だけでは動かない。remote-tracking の SHA は画面に出さない。進んだあとの「pull」で作業ツリーが変わることで、fetch が止まっていなかったことを見る | 未実施 | |
+| 4.6 | リモートだけが進んでいるときの pull は fast-forward で HEAD と作業ツリーが進む。完了は「fast-forward しました」。マージコミットは履歴に増えない。既に同じときは「最新です」 | 未実施 | |
+| 4.7 | ローカルとリモートが分岐しているときの pull は「fast-forward できないので止めました。マージやコンフリクトの解決はしません。」で止まる。HEAD、現在のブランチ、作業ツリーは pull の前のまま。マージやコンフリクト解決の操作は出ない | 未実施 | |
+
+### 5. GitHub LFS と fine-grained PAT の権限
+
+git と同じ PAT で GitHub の LFS が通るかを、ここで実測する。公式ドキュメントに「LFS に fine-grained PAT を使える」と明記した一文は見つかっていない。推測で権限を足さず、実際に通った組を下の表へ書く。Linux で見ているのは lfs-test-server への Batch API と basic 転送だけで、GitHub の LFS は見ていない。
+
+1. 節 4 のリポジトリを開く。「LFS」に拡張子を入れる。`bin`、`.bin`、`*.bin` のどれでもよい。
+2. 「この拡張子を LFS で管理する」を押す。
+3. その拡張子の空でないファイルを作業ツリーに置く。`.gitattributes` とそのファイルを add してコミットし、push する。push の前に LFS の送信が進むこと（節 6 の行）を見る。
+4. もう一方の clone で pull するか、新しく clone する。作業ツリーのファイルがポインタの 3 行ではなく、実体であることを見る。
+5. 実体の置き場所は節 7 で見る。
+
+権限は、通ったトークンに付いていたものを書く。Contents の読み取りだけ、読み取りと書き込み、それ以外に要ったもの（名前）、不要だったもの、を分ける。トークン文字列は書かない。
+
+| 権限 | 付けたか | clone / fetch | push | LFS の取得 | LFS の送信 |
+| --- | --- | --- | --- | --- | --- |
+| Contents の読み取り | | | | | |
+| Contents の書き込み | | | | | |
+| それ以外（名前を書く。無ければ「なし」） | | | | | |
+
+| ID | 確認 | 結果 | メモ |
+| --- | --- | --- | --- |
+| 5.1 | 「この拡張子を LFS で管理する」で `.gitattributes` に `*.ext filter=lfs diff=lfs merge=lfs -text` が 1 行足され、「追記しました」と出る。`bin`、`.bin`、`*.bin` は同じ行になる。同じパターンが既に `filter=lfs` なら足さない | 未実施 | |
+| 5.2 | 空の拡張子はボタンが押せない。`/` を含むなど拡張子でない入力は「拡張子として使えません。bin や tar.gz のように書いてください。」と出て、ファイルは増えない | 未実施 | |
+| 5.3 | push の前に LFS のアップロードが通り、そのあと git の push が完了する。完了は「push しました」。アップロードに失敗したときは git の push は完了せず、相手のブランチは進まない。失敗文言の例は「LFS のアップロードに失敗したので止めました」。トークンは出ない | 未実施 | |
+| 5.4 | clone または pull のあと、作業ツリーのファイルはポインタの 3 行ではなく実体である。`.git/lfs/objects/` に実体があることは節 7 で見る。git オブジェクトがポインタのままであることは Linux の `swift test` で見ている | 未実施 | |
+| 5.5 | 上の権限の表を、通った組で埋めた。LFS に Contents 以外が要ったか、要らなかったかをメモした | 未実施 | |
+
+ダウンロードに失敗したときの表示:
+
+成功したあとに、未取得の表示だけを見る。Mac の Finder で iPad の Documents を開き、隠し項目を表示する。`.git/lfs/objects/` の `先頭2桁/次の2桁/oid全体` にある実体のバイト数が `size`、パスをつないだ 64 桁が `oid` である。作業ツリーのそのファイルを、次の 3 行だけに置き換える。文字コードは UTF-8、改行は LF だけ、末尾は LF、全体は 1024 バイト未満。
+
+```
+version https://git-lfs.github.com/spec/v1
+oid sha256:<oid>
+size <バイト数>
+```
+
+アプリでそのフォルダを開き直す。
+
+| ID | 確認 | 結果 | メモ |
+| --- | --- | --- | --- |
+| 5.6 | 作業ツリーがポインタのままのファイルは、「LFS」の未取得にパスと「LFS(未取得)」が出る。未取得が無いときは「未取得の LFS はありません」 | 未実施 | |
+| 5.7 | 「状態」に同じパスがあるとき、キャプションにも「LFS(未取得)」が足される | 未実施 | |
+| 5.8 | pull で一部が取れなかったときは、完了メッセージにそのパスと「LFS(未取得)」が足される。全部取れたときは「fast-forward しました」または「最新です」だけで、パスは足さない。失敗を再現していないときは未実施のまま、メモにそう書く | 未実施 | |
+
+### 6. BGContinuedProcessingTask の進捗とキャンセル
+
+節 4 の clone と、節 5 の pull / push のあいだに書く。fetch はこの継続処理に載せない。識別子は `jp.tentashiratori.ios-git.transfer.` に一意な接尾辞を足したもので、Info.plist の `jp.tentashiratori.ios-git.transfer.*` に合う。
+
+clone のシートの「キャンセル」は、転送中は押せない。止めるのはシステムの継続処理の表示からである。
+
+| ID | 確認 | 結果 | メモ |
+| --- | --- | --- | --- |
+| 6.1 | clone、pull、push を始めると、システムの継続処理に進捗が出る。タイトルはそれぞれ clone、pull、push。アプリ内の「進捗」にも行が出る | 未実施 | |
+| 6.2 | LFS の取得中は「LFS を取得しています: N%」、送信中は「LFS を送信しています: N%」が、git の進捗と同じ場所に出る | 未実施 | |
+| 6.3 | アプリを切り替えても、clone、pull、push の進捗がシステムに残り、処理が続く。fetch はシステムの継続処理には出ない | 未実施 | |
+| 6.4 | システムの表示からキャンセルすると、画面は「キャンセルしました」になる。進行中の clone、push、LFS 転送が、キャンセルの直後に止まったか、呼び出しが戻ってから止まったかをメモする | 未実施 | |
+| 6.5 | 提出に失敗したときは、その文言をメモする（登録できないときは「バックグラウンド処理を登録できませんでした」）。今の Info.plist（識別子あり、`UIBackgroundModes` なし）のままで提出できたかも書く。Background GPU Access は付けていない | 未実施 | |
+
+### 7. ファイルアプリからの共有
+
+Info.plist の `UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` で、Documents がファイルアプリから見える。節 3 のフォルダと、節 5 の LFS の実体を、ここで見る。
+
+1. iPad のファイルアプリで、この iPad 上の「ios-git」を開く。
+2. アプリで作ったフォルダが見えること、アプリの一覧に出ないファイルをここに置けることを見る。
+3. Mac の Finder で iPad を開き、アプリの Documents を開く。隠し項目を表示する（Command-Shift-.）。
+
+| ID | 確認 | 結果 | メモ |
+| --- | --- | --- | --- |
+| 7.1 | ファイルアプリに、アプリの Documents が見える。節 3 で作ったフォルダがある | 未実施 | |
+| 7.2 | ファイルアプリに置いたファイルは、アプリの一覧に出ない。置いたフォルダは「未初期化」か「git」として出る | 未実施 | |
+| 7.3 | LFS を含む clone のあと、`.git/lfs/objects/OIDの先頭2桁/次の2桁/OID全体` に実体のファイルがある。作業ツリー側は、取得できていれば実体である | 未実施 | |
 
 ## 未検証のもの
 
-上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも、iPad での起動も、ファイルアプリからの Documents 表示も未検証。設定画面、キーチェーンへの実保存、本物の GitHub への認証も未検証。画面に「リポジトリが壊れている」と出るか、著者未設定の commit を画面が止めるか、status、add、unstage、commit、log、diff、ブランチの作成と切り替えが iPad でできるかは未検証。本物の GitHub への clone / fetch / pull / push と、iPad でのそれらの操作と、PAT 未保存のときの設定への誘導と、fast-forward できない pull の画面上の停止と、`BGContinuedProcessingTask` の登録、進捗、キャンセルは未検証。Info.plist の `BGTaskSchedulerPermittedIdentifiers` は WWDC25 session 227 に従って入れた。手順記事の本文にはこのキーが無く、実機での必須性は未検証。`UIBackgroundModes` と Background GPU Access は入れていない。GitHub の LFS が同じ fine-grained PAT で通るか、必要な権限も未検証。拡張子を足す画面と「LFS(未取得)」の表示は未検証。
+上の節 1 から節 7 は、結果が未実施のままなら、すべて未検証である。Xcode でのビルド、ローカルパッケージの解決、SwiftUI の各画面、iPadOS 26 での起動と操作、ファイルアプリからの Documents 共有、キーチェーンへの実保存と起動し直し、本物の GitHub への認証と clone / fetch / pull / push、fast-forward できない pull の画面、GitHub の LFS とそれに要った fine-grained PAT の権限、拡張子の追記、「LFS(未取得)」の表示、`BGContinuedProcessingTask` の登録と進捗とキャンセル、キャンセルのあと転送がすぐ止まるか、`BGTaskSchedulerPermittedIdentifiers` と `UIBackgroundModes` が実機でどう扱われるか、を含む。iPad で動いたとは、この欄が埋まるまで書かない。
 
 Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`（メモリ上の PAT 保存と、`CredentialProvider` が `Credentials.token` を返すこと、ローカル操作、壊れたリポジトリの型と表示用文言、`file://` の bare に対する clone / fetch / pull / push、127.0.0.1 の 401 に PAT が渡ること、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送、ダウンロード失敗時にポインタが残り `displayMessage` が「LFS(未取得)」であること、開いたあとの `reloadUnfetchedLFSFiles()`、LFS の進捗行が `progress` に渡ること）、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は lfs-test-server を立ててから `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。CI は GitHub の git ホストにも GitHub の LFS にも繋げない。SwiftUI のソースは `swift test` に含まれない。
