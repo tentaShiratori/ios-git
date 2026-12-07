@@ -12,7 +12,7 @@ iPad 上で、アプリの Documents の中に作ったフォルダだけを git
 - `Packages/IOSGitCore/` — [Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.21.0 に依存する Swift パッケージ。Documents のフォルダ一覧と git init、`LocalRepository`（ローカル操作、壊れたリポジトリ、clone / fetch / pull / push、Git LFS のポインタと転送）、PAT の保存プロトコルとメモリ実装、保存した PAT から作る `CredentialProvider` を公開する。テストは Linux の `swift test`。キーチェーン実装はパッケージに置かない。
 - `.github/workflows/iosgitcore.yml` — `ubuntu-24.04` 上の公式イメージ `swift:6.4.3-noble` で、lfs-test-server を立ててから、このパッケージの `swift build` と `swift test` を実行する。
 - `project.yml` — アプリの Xcode プロジェクトの正本。[XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 で `ios-git.xcodeproj` を生成する。
-- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、PAT の設定。キーチェーンへの保存はアプリ側。リモート操作の画面と Git LFS の画面はまだない。キーチェーンへの実保存と GitHub 認証は未検証。
+- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、GitHub の HTTPS clone と既存リポジトリの fetch / pull / push、PAT の設定。長い clone と push は `BGContinuedProcessingTask` に載せる。キーチェーンへの保存はアプリ側。Git LFS の画面はまだない。キーチェーンへの実保存、GitHub 認証、リモート画面、バックグラウンド進捗は未検証。
 
 ## ビルドとテスト
 

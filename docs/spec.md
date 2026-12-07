@@ -24,7 +24,7 @@ SwiftPM に iPadOS 専用のプラットフォームはない。`Packages/IOSGit
 
 - `project.yml` — [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 の正本。
 - `ios-git.xcodeproj` — `project.yml` から生成してコミットする。手では編集しない。
-- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、PAT の設定。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。リモート操作の画面と Git LFS の画面はまだない。
+- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、GitHub HTTPS の clone、既存リポジトリの fetch / pull / push、PAT の設定。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。長い clone と push は `BGContinuedProcessingTask`。Git LFS の画面はまだない。iPad での操作は未検証。
 - `App/Info.plist` — 生成物。`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を含む。
 
 バンドル ID は `jp.tentashiratori.ios-git`。deployment target は iOS / iPadOS 26。ターゲットは iPad 専用（`TARGETED_DEVICE_FAMILY` は iPad）。
@@ -112,7 +112,6 @@ libgit2 は GPLv2 + linking exception。リポジトリ直下に `NOTICE` を置
 
 ## この殻では実装しないもの
 
-次は MVP に入るが、アプリの殻の画面にはまだない。PAT の保存と設定画面は殻にある。キーチェーンへの実保存と、その PAT での GitHub 認証は未検証。GitHub の LFS が同じ PAT で通るかも未検証。
+次は MVP に入るが、アプリの殻の画面にはまだない。PAT の保存と設定画面、ローカル操作、リモートの clone / fetch / pull / push の画面は殻にある。キーチェーンへの実保存と、その PAT での GitHub 認証、iPad でのリモート操作と `BGContinuedProcessingTask` の進捗は未検証。GitHub の LFS が同じ PAT で通るかも未検証。
 
-- リモート操作の画面（clone / fetch / pull / push）。ロジックは `LocalRepository`
 - Git LFS の画面。ポインタ、フィルタ、`.gitattributes`、Batch API と basic 転送は `Packages/IOSGitCore`
