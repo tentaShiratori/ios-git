@@ -2,7 +2,8 @@ import GitKit
 
 /// アプリの Documents 内フォルダに対する git 操作を置くモジュール。
 ///
-/// ローカル操作は `LocalRepository`。リモート、認証、LFS は後続の issue。
+/// ローカル操作は `LocalRepository`。壊れたリポジトリは `RepositoryError`。
+/// リモート、認証、LFS は後続の issue。
 public enum IOSGitCore {
     /// モジュール名。後続の API はこの名前空間に載せる。
     public static var moduleName: String {
