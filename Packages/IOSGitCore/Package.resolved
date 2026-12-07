@@ -1,0 +1,15 @@
+{
+  "originHash" : "a35b03f0a306cf946d3ccee1653fb2eb271ae05536d10cbfbe7af41afc3f7f29",
+  "pins" : [
+    {
+      "identity" : "gitkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Cocoanetics/GitKit",
+      "state" : {
+        "revision" : "04d436dcbc63c2b07090c6813fded372958b716c",
+        "version" : "2.21.0"
+      }
+    }
+  ],
+  "version" : 3
+}
