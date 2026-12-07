@@ -1,0 +1,187 @@
+import IOSGitCore
+import SwiftUI
+
+/// アプリの Documents にあるフォルダを一覧し、新規フォルダを git init する。
+struct DocumentsFolderListView: View {
+    @State private var folders: [DocumentsFolder] = []
+    @State private var errorMessage: String?
+    @State private var isPresentingNewFolder = false
+
+    var body: some View {
+        NavigationStack {
+            folderList
+                .navigationTitle("Documents")
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("新規") {
+                            isPresentingNewFolder = true
+                        }
+                    }
+                }
+                .refreshable { reload() }
+                .task { reload() }
+                .sheet(isPresented: $isPresentingNewFolder) {
+                    NewRepositoryFolderView {
+                        isPresentingNewFolder = false
+                        reload()
+                    }
+                }
+                .alert(
+                    "できませんでした",
+                    isPresented: errorIsPresented,
+                    actions: { Button("OK", role: .cancel) {} },
+                    message: { Text(errorMessage ?? "") }
+                )
+        }
+    }
+
+    private var folderList: some View {
+        Group {
+            if folders.isEmpty {
+                ContentUnavailableView(
+                    "フォルダがありません",
+                    systemImage: "folder",
+                    description: Text("新規フォルダを作ると、その場で git init します。")
+                )
+            } else {
+                List(folders) { folder in
+                    HStack {
+                        Image(systemName: folder.isRepository ? "folder.fill" : "folder")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(folder.name)
+                            Text(folder.isRepository ? "git" : "未初期化")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if !folder.isRepository {
+                            Button("git init") {
+                                initialize(folder)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var errorIsPresented: Binding<Bool> {
+        Binding(
+            get: { errorMessage != nil },
+            set: { isPresented in
+                if !isPresented {
+                    errorMessage = nil
+                }
+            }
+        )
+    }
+
+    private func reload() {
+        do {
+            folders = try IOSGitCore.listFolders(in: try ApplicationDocuments.url())
+        } catch {
+            errorMessage = describe(error)
+        }
+    }
+
+    private func initialize(_ folder: DocumentsFolder) {
+        do {
+            try IOSGitCore.initializeRepository(at: folder.url)
+            reload()
+        } catch {
+            errorMessage = describe(error)
+        }
+    }
+}
+
+/// フォルダ名を受け取り、Documents に作って git init する画面。
+private struct NewRepositoryFolderView: View {
+    var onCreated: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("フォルダ名", text: $name)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Text("作成すると、このフォルダで git init します。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .navigationTitle("新規フォルダ")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("キャンセル") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("作成して git init") { submit() }
+                        .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .alert(
+                "できませんでした",
+                isPresented: errorIsPresented,
+                actions: { Button("OK", role: .cancel) {} },
+                message: { Text(errorMessage ?? "") }
+            )
+        }
+        .presentationDetents([.medium])
+    }
+
+    private var errorIsPresented: Binding<Bool> {
+        Binding(
+            get: { errorMessage != nil },
+            set: { isPresented in
+                if !isPresented {
+                    errorMessage = nil
+                }
+            }
+        )
+    }
+
+    private func submit() {
+        do {
+            try IOSGitCore.createFolderAndInitializeRepository(
+                named: name,
+                in: try ApplicationDocuments.url()
+            )
+            onCreated()
+        } catch {
+            errorMessage = describe(error)
+        }
+    }
+}
+
+private enum ApplicationDocuments {
+    static func url() throws -> URL {
+        guard let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            throw ApplicationDocumentsError.missing
+        }
+        return url
+    }
+}
+
+private enum ApplicationDocumentsError: LocalizedError {
+    case missing
+
+    var errorDescription: String? {
+        "Documents が見つかりません"
+    }
+}
+
+private func describe(_ error: Error) -> String {
+    if let localized = error as? LocalizedError, let message = localized.errorDescription {
+        return message
+    }
+    return error.localizedDescription
+}
+
+#Preview {
+    DocumentsFolderListView()
+}

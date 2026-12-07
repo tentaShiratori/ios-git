@@ -9,9 +9,10 @@ iPad 上で、アプリの Documents の中に作ったフォルダだけを git
 - `docs/spec.md` — 決めたことと、MVP の外。
 - `docs/verification.md` — Linux での確認方法と、iPad で手で確認する項目。
 - `NOTICE` — libgit2 (GPLv2 + linking exception) と GitKit (MIT) の表記。
-- `Packages/IOSGitCore/` — [Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.21.0 に依存する Swift パッケージの雛形。テストは init → add → commit → log を一時ディレクトリで 1 本だけ通す。
+- `Packages/IOSGitCore/` — [Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.21.0 に依存する Swift パッケージ。Documents のフォルダ一覧と git init（`Repository.initialize` 相当）を公開する。テストは init → add → commit → log と、その公開 API。
 - `.github/workflows/iosgitcore.yml` — `ubuntu-24.04` 上の公式イメージ `swift:6.4.3-noble` で、このパッケージの `swift build` と `swift test` を実行する。
-- アプリ本体 (SwiftUI)、リモート、認証、Git LFS の実装はまだない。別 issue。
+- `project.yml` — アプリの Xcode プロジェクトの正本。[XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 で `ios-git.xcodeproj` を生成する。
+- `App/` — SwiftUI の殻。Documents のフォルダ一覧と、新規フォルダの git init。リモート、認証、Git LFS はまだない。別 issue。
 
 ## ビルドとテスト
 
@@ -23,7 +24,7 @@ swift build
 swift test
 ```
 
-確認に使ったツールチェーンは Swift 6.4.2（GitKit 2.21.0 の CI と同じ）。パッケージの `swift-tools-version` は 6.2。iPadOS 26 は SwiftPM では `.iOS(.v26)` と書き、これを書けるのは tools version 6.2 以降だから。GitKit 自身の tools version は 6.1 のまま。
+確認に使ったツールチェーンは Swift 6.4.2（GitKit 2.21.0 の CI と同じ）と、CI イメージと同じ Swift 6.4.3。パッケージの `swift-tools-version` は 6.2。iPadOS 26 は SwiftPM では `.iOS(.v26)` と書き、これを書けるのは tools version 6.2 以降だから。GitKit 自身の tools version は 6.1 のまま。
 
 ### システムパッケージ
 
@@ -33,7 +34,7 @@ GitKit は Linux で OpenSSL を動的ロードする (`GIT_OPENSSL_DYNAMIC`)。
 sudo apt-get install -y zlib1g-dev libssl-dev pkg-config ca-certificates
 ```
 
-Swift 本体の導入は [Swift.org の Ubuntu 24.04 手順](https://www.swift.org/install/linux/ubuntu/24_04/) に従う。このリポジトリで通したのは `swift-6.4.2-RELEASE-ubuntu24.04`。
+Swift 本体の導入は [Swift.org の Ubuntu 24.04 手順](https://www.swift.org/install/linux/ubuntu/24_04/) に従う。このリポジトリで通したのは `swift-6.4.2-RELEASE-ubuntu24.04` と `swift-6.4.3-RELEASE-ubuntu24.04`。
 
 ### CI
 
@@ -46,9 +47,30 @@ GitHub Actions の [`.github/workflows/iosgitcore.yml`](.github/workflows/iosgit
 - 作業ディレクトリは `Packages/IOSGitCore`。
 - lfs-test-server はこのワークフローでは起動しない。LFS の自動確認は後続の issue で足す。
 
+## アプリプロジェクトの再生成 (XcodeGen)
+
+正本はリポジトリ直下の `project.yml`。生成物は `ios-git.xcodeproj` と `App/Info.plist`。どちらもコミットする。手元の Xcode で開くときに XcodeGen のインストールを必須にしないため。`.xcodeproj` と `App/Info.plist` は手で編集しない。変えるときは `project.yml` か `App/` の Swift ソースを直し、XcodeGen 2.49.0 で再生成してからコミットする。
+
+Linux では 2.49.0 のソースを `swift build` する。公式リリースの macOS 用バイナリは使わない。2.19.0 以降、Linux でビルドして実行できる。Swift は上と同じ 6.2 以上。
+
+```sh
+git clone --depth 1 --branch 2.49.0 https://github.com/yonaskolb/XcodeGen.git
+cd XcodeGen
+swift build
+.build/debug/xcodegen --version
+```
+
+`--version` は `Version: 2.49.0` になる。ios-git のリポジトリ直下で再生成する。
+
+```sh
+/path/to/XcodeGen/.build/debug/xcodegen generate --spec project.yml
+```
+
+`project.yml` があるディレクトリがカレントなら `xcodegen generate` でも同じ。このコマンドはプロジェクトファイルを書き出すだけで、アプリのコンパイルはしない。アプリのビルドは Xcode が必要で、Linux では未検証。
+
 ## PR に未検証として書くこと
 
-Linux で確認できるのは `Packages/IOSGitCore` の `swift build` と `swift test` だけ。次は未検証として PR に書く。iPad で動いたとは書かない。
+Linux で確認できるのは `Packages/IOSGitCore` の `swift build` と `swift test`、それに XcodeGen 2.49.0 の `xcodegen generate` だけ。次は未検証として PR に書く。iPad で動いたとは書かない。
 
 - Xcode でのビルド
 - SwiftUI の UI
