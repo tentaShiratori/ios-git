@@ -14,7 +14,7 @@ iPad 上で、アプリの中に作ったフォルダを git 管理する自分�
 
 UI は SwiftUI。最低 iPadOS 26。iPhone は対象外。
 
-SwiftPM に iPadOS 専用のプラットフォームはない。`Packages/IOSGitCore` の deployment target は `.iOS(.v26)` とする。これは iPadOS 26 に対応する指定。macOS 13 も書いてある。GitKit 2.21.0 の最低が macOS 13 だからで、Mac アプリは作らない。
+SwiftPM に iPadOS 専用のプラットフォームはない。`Packages/IOSGitCore` の deployment target は `.iOS(.v26)` とする。これは iPadOS 26 に対応する指定。macOS 13 も書いてある。GitKit 2.20.1 の最低が macOS 13 だからで、Mac アプリは作らない。
 
 長い clone、pull、push（LFS の転送を含む）は `BGContinuedProcessingTask` で進捗を出す。fetch は載せない。
 
@@ -33,9 +33,9 @@ git init は `IOSGitCore.initializeRepository`。中で GitKit の `Repository.i
 
 ## git ライブラリ
 
-[Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.x を使う。ピンは 2.21.0。
+[Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.x を使う。ピンは 2.20.1（revision `320327936f247b01e3e144d15b5b8a3e9a114f3a`）。2.21.0 は `PrivateIndex.refresh` の `let scan = … { try scan(paths:) }` を、Xcode 26.3 の Swift 6.2.3 が型推論できない。この Intel Mac の macOS 15.8.3 で動かせる Xcode は 26.3 までで、26.4 以降は macOS 26.2 以上が要る。2.20.1 にそのファイルは無く、使っている公開 API はここにある。
 
-- 2.21.0 時点の libgit2 は 1.9.4
+- 2.20.1 時点の libgit2 は 1.9.4
 - GitKit の swift-tools-version は 6.1
 - 利用側は `import GitKit`
 
@@ -70,7 +70,7 @@ HTTPS + fine-grained PAT をキーチェーンに保存する。MVP に入れる
 
 保存先はプロトコルにする。アプリの実装はキーチェーンで、`App/` に置く。Linux のテストはメモリ実装で、Security フレームワークは呼ばない。設定画面で保存と削除ができる。保存したあとはトークン本体を出さず、「保存済み」とだけ示す。ログにも出さない。
 
-GitKit 2.21.0 の `CredentialProvider` に渡す値は `Credentials.token`（`CredentialProviders.token`）。ユーザー名の既定は `x-access-token`。GitHub の HTTPS ではパスワード欄に PAT を入れる。ユーザー名は認証には使われない。
+GitKit 2.20.1 の `CredentialProvider` に渡す値は `Credentials.token`（`CredentialProviders.token`）。ユーザー名の既定は `x-access-token`。GitHub の HTTPS ではパスワード欄に PAT を入れる。ユーザー名は認証には使われない。
 
 clone / fetch / pull / push は、この保存から作った `CredentialProvider` を渡す。操作そのものは「リモート」に書いた。
 

@@ -4,7 +4,7 @@ iPad 上で、アプリの Documents の中に作ったフォルダを git 管�
 
 仕様は [`docs/spec.md`](docs/spec.md)。確認方法は [`docs/verification.md`](docs/verification.md)。次の担当向けのビルド手順は [`AGENTS.md`](AGENTS.md)。libgit2 のライセンス表記は [`NOTICE`](NOTICE)。
 
-git とファイルまわりのロジックは `Packages/IOSGitCore` に置く。Linux でテストできる Swift パッケージで、[GitKit](https://github.com/Cocoanetics/GitKit) 2.21.0 に依存する。
+git とファイルまわりのロジックは `Packages/IOSGitCore` に置く。Linux でテストできる Swift パッケージで、[GitKit](https://github.com/Cocoanetics/GitKit) 2.20.1 に依存する。2.21.0 は Xcode 26.3（Swift 6.2.3）で `PrivateIndex.swift` がコンパイルできない。
 
 アプリの殻はリポジトリ直下の [`App/`](App)。Xcode プロジェクトの正本は [`project.yml`](project.yml) で、[XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 が `ios-git.xcodeproj` を生成する。生成したプロジェクトもコミットしてある。バンドル ID は `jp.tentashiratori.ios-git`。iPad 専用（`TARGETED_DEVICE_FAMILY` は iPad）で、最低 iPadOS 26。UI は SwiftUI。
 

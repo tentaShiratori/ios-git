@@ -15,6 +15,9 @@ settings:
 packages:
   IOSGitCore:
     path: Packages/IOSGitCore
+    # GitKit のピンは Packages/IOSGitCore/Package.swift の exact 2.20.1
+    # （revision 320327936f247b01e3e144d15b5b8a3e9a114f3a）。
+    # 2.21.0 の PrivateIndex.swift は Xcode 26.3（Swift 6.2.3）でコンパイルできない。
 targets:
   ios-git:
     type: application

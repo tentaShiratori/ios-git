@@ -9,7 +9,7 @@ iPad 上で、アプリの Documents の中に作ったフォルダだけを git
 - `docs/spec.md` — 決めたことと、MVP の外。
 - `docs/verification.md` — Linux での確認方法と、iPad で上から順に行う手確認。実施日、iPadOS の版、合否、メモの欄がある。実施はオーナー。
 - `NOTICE` — libgit2 (GPLv2 + linking exception) と GitKit (MIT) の表記。
-- `Packages/IOSGitCore/` — [Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.21.0 に依存する Swift パッケージ。Documents のフォルダ一覧と git init、`LocalRepository`（ローカル操作、壊れたリポジトリ、clone / fetch / pull / push、Git LFS のポインタと転送）、PAT の保存プロトコルとメモリ実装、保存した PAT から作る `CredentialProvider` を公開する。テストは Linux の `swift test`。キーチェーン実装はパッケージに置かない。
+- `Packages/IOSGitCore/` — [Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.20.1 に依存する Swift パッケージ。2.21.0 は `PrivateIndex.swift` が Xcode 26.3 の Swift 6.2.3 でコンパイルできないため下げた。この Intel Mac が動かせる Xcode は 26.3 まで。Documents のフォルダ一覧と git init、`LocalRepository`（ローカル操作、壊れたリポジトリ、clone / fetch / pull / push、Git LFS のポインタと転送）、PAT の保存プロトコルとメモリ実装、保存した PAT から作る `CredentialProvider` を公開する。テストは Linux の `swift test`。キーチェーン実装はパッケージに置かない。
 - `.github/workflows/iosgitcore.yml` — `ubuntu-24.04` 上の公式イメージ `swift:6.4.3-noble` で、lfs-test-server を立ててから、このパッケージの `swift build` と `swift test` を実行する。
 - `project.yml` — アプリの Xcode プロジェクトの正本。[XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 で `ios-git.xcodeproj` を生成する。
 - `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作（状態、履歴、差分、ブランチ）、GitHub の HTTPS clone と既存リポジトリの fetch / pull / push、PAT の設定、Git LFS の拡張子追跡と「LFS(未取得)」の表示。長い clone、pull、push（LFS の転送を含む）は `BGContinuedProcessingTask` に載せる。fetch は載せない。キーチェーンへの保存は `App/KeychainPersonalAccessTokenStore.swift`。キーチェーンへの実保存、GitHub 認証、これらの画面の操作、バックグラウンド進捗、ファイルアプリからの共有は未検証。手順は `docs/verification.md`。
@@ -24,7 +24,7 @@ swift build
 swift test
 ```
 
-確認に使ったツールチェーンは Swift 6.4.2（GitKit 2.21.0 の CI と同じ）と、CI イメージと同じ Swift 6.4.3。パッケージの `swift-tools-version` は 6.2。iPadOS 26 は SwiftPM では `.iOS(.v26)` と書き、これを書けるのは tools version 6.2 以降だから。GitKit 自身の tools version は 6.1 のまま。
+確認に使ったツールチェーンは Swift 6.4.2 と、CI イメージと同じ Swift 6.4.3。パッケージの `swift-tools-version` は 6.2。iPadOS 26 は SwiftPM では `.iOS(.v26)` と書き、これを書けるのは tools version 6.2 以降だから。GitKit 自身の tools version は 6.1 のまま。ピンは 2.20.1。2.21.0 の `PrivateIndex.refresh` は Xcode 26.3（Swift 6.2.3）が型推論できず、Intel Mac では 26.4 以降の Xcode を入れられない（macOS 26.2 以上が要る）。
 
 ### システムパッケージ
 

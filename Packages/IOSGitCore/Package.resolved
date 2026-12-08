@@ -1,13 +1,13 @@
 {
-  "originHash" : "a35b03f0a306cf946d3ccee1653fb2eb271ae05536d10cbfbe7af41afc3f7f29",
+  "originHash" : "8c4c5426d056a6dd8067b47978455f25417a48b174da606e098fe99ed225a141",
   "pins" : [
     {
       "identity" : "gitkit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Cocoanetics/GitKit",
       "state" : {
-        "revision" : "04d436dcbc63c2b07090c6813fded372958b716c",
-        "version" : "2.21.0"
+        "revision" : "320327936f247b01e3e144d15b5b8a3e9a114f3a",
+        "version" : "2.20.1"
       }
     }
   ],

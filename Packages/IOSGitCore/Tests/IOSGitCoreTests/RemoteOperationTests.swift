@@ -329,7 +329,7 @@ private final class BasicAuthProbe: @unchecked Sendable {
     private var stopped = false
 
     init() throws {
-        let fd = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
+        let fd = socket(AF_INET, streamSocketType(), 0)
         guard fd >= 0 else { throw RemoteFixtureError("socket を開けない") }
         var reuse: Int32 = 1
         _ = setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))

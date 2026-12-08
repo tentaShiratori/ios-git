@@ -9,7 +9,7 @@ Copyright (c) 2026 Cocoanetics / Oliver Drobnik
 MIT License. GitKit 自身のコード (Swift ラッパと CGitKit の傘モジュール) に適用される。
 全文は上流の LICENSE。
 
-このリポジトリがピンしている版は 2.21.0。
+このリポジトリがピンしている版は 2.20.1。
 
 ## libgit2
 
@@ -17,7 +17,7 @@ https://github.com/libgit2/libgit2
 
 Copyright (C) the libgit2 contributors
 
-GitKit 2.21.0 が同梱する libgit2 は 1.9.4。
+GitKit 2.20.1 が同梱する libgit2 は 1.9.4。
 ライセンスは GNU General Public License version 2 と、次の linking exception。
 例外の原文 (v1.9.4 の COPYING):
 

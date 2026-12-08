@@ -6,7 +6,7 @@ Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `
 
 ### 必要なもの
 
-- Swift 6.2 以上。iOS 26 (`.iOS(.v26)`) を `Package.swift` に書くため。土台の確認は Swift 6.4.2（`swift-6.4.2-RELEASE-ubuntu24.04`、GitKit 2.21.0 の CI と同じ版）。アプリの殻の `swift test` と XcodeGen 2.49.0 の `swift build` は Swift 6.4.3（`swift-6.4.3-RELEASE-ubuntu24.04`）。
+- Swift 6.2 以上。iOS 26 (`.iOS(.v26)`) を `Package.swift` に書くため。土台の確認は Swift 6.4.2（`swift-6.4.2-RELEASE-ubuntu24.04`）。アプリの殻の `swift test` と XcodeGen 2.49.0 の `swift build` は Swift 6.4.3（`swift-6.4.3-RELEASE-ubuntu24.04`）。GitKit のピンは 2.20.1。2.21.0 は `PrivateIndex.swift` が Xcode 26.3 の Swift 6.2.3 でコンパイルできない。
 - Ubuntu 24.04 のパッケージ: `zlib1g-dev`、`libssl-dev`、`pkg-config`、`ca-certificates`。Swift.org が Ubuntu 24.04 に求めるコンパイラ周辺のパッケージも入れる。手順は `AGENTS.md`。
 - GitKit は Linux で OpenSSL を `dlopen` する。HTTPS を使わないローカルテストでも、ビルドと実行のために `libssl` を入れておく。
 
@@ -169,14 +169,14 @@ iPad での手確認はオーナーが行う。このリストを整えた時点
 
 | 項目 | 記入 |
 | --- | --- |
-| 実施日 | |
+| 実施日 | 2026-12-08 |
 | 実施者 | |
 | iPad の機種 | |
 | iPadOS の版 | |
-| Xcode の版 | |
-| Mac の macOS | |
+| Xcode の版 | 26.3 (17C529) |
+| Mac の macOS | 15.8.3 (24H241) |
 | 全体の合否 | 未実施 |
-| メモ | |
+| メモ | Intel MacBook Pro（MacBookPro15,2、Quad-Core Intel Core i7 2.8 GHz）。節 1 のうちシミュレータで見た行だけ記入した。実機の起動、キーチェーン、GitHub、ファイルアプリ、BGContinuedProcessingTask は未実施。 |
 
 ## iPad で上から順に確認する
 
@@ -200,20 +200,20 @@ iPad での手確認はオーナーが行う。このリストを整えた時点
 
 | ID | 確認 | 結果 | メモ |
 | --- | --- | --- | --- |
-| 1.1 | `ios-git.xcodeproj` が開き、iPad 実機向けにビルドして起動できる。deployment target は iPadOS 26.0 | 未実施 | |
-| 1.2 | 実行先は iPad だけである。iPhone、Mac Catalyst、Mac Designed for iPad は出ない（`TARGETED_DEVICE_FAMILY` は iPad） | 未実施 | |
+| 1.1 | `ios-git.xcodeproj` が開き、iPad 実機向けにビルドして起動できる。deployment target は iPadOS 26.0 | 未実施 | 署名なしの iOS Simulator ビルドは成功し、成果物の MinimumOSVersion は 26.0。実機へのインストールと起動はしていない |
+| 1.2 | 実行先は iPad だけである。iPhone、Mac Catalyst、Mac Designed for iPad は出ない（`TARGETED_DEVICE_FAMILY` は iPad） | 合格 | `xcodebuild -showdestinations` の具象実行先は iPad シミュレータ（x86_64、iOS 26.3.1）だけ。iPhone、Mac Catalyst、Mac Designed for iPad は出ない。汎用の Any iOS Device / Any iOS Simulator Device はプレースホルダ |
 | 1.3 | 起動した UI は SwiftUI で、タイトルは「Documents」 | 未実施 | |
-| 1.4 | アプリアイコンは置いていない。空のアイコンやアイコン未設定の警告だけで、ビルド失敗にはしない | 未実施 | |
-| 1.5 | Signing & Capabilities に Background GPU Access は無い。ビルドされた Info.plist に `UIBackgroundModes` は無い。`BGTaskSchedulerPermittedIdentifiers` は `jp.tentashiratori.ios-git.transfer.*` | 未実施 | |
+| 1.4 | アプリアイコンは置いていない。空のアイコンやアイコン未設定の警告だけで、ビルド失敗にはしない | 合格 | シミュレータビルドのログに AppIcon の警告は無く、BUILD SUCCEEDED。`ASSETCATALOG_COMPILER_APPICON_NAME` は空 |
+| 1.5 | Signing & Capabilities に Background GPU Access は無い。ビルドされた Info.plist に `UIBackgroundModes` は無い。`BGTaskSchedulerPermittedIdentifiers` は `jp.tentashiratori.ios-git.transfer.*` | 合格 | 署名なしシミュレータビルドの Info.plist を見た。`UIBackgroundModes` は無く、`BGTaskSchedulerPermittedIdentifiers` は `jp.tentashiratori.ios-git.transfer.*`。`UIDeviceFamily` は 2。Signing 画面は開いていない |
 
 ### 2. ローカルパッケージを解決する
 
-Xcode がパッケージ解決を終えるまで待つ。ネットワークが要る。ローカルパッケージのパスは `Packages/IOSGitCore`。依存の GitKit は exact 2.21.0。`Packages/IOSGitCore/Package.resolved` の revision は `04d436dcbc63c2b07090c6813fded372958b716c`。
+Xcode がパッケージ解決を終えるまで待つ。ネットワークが要る。ローカルパッケージのパスは `Packages/IOSGitCore`。依存の GitKit は exact 2.20.1。`Packages/IOSGitCore/Package.resolved` の revision は `320327936f247b01e3e144d15b5b8a3e9a114f3a`。2.21.0 は `PrivateIndex.refresh` が Xcode 26.3（Swift 6.2.3）で型推論に失敗する。
 
 | ID | 確認 | 結果 | メモ |
 | --- | --- | --- | --- |
 | 2.1 | プロジェクトにローカルの IOSGitCore が出る。場所は `Packages/IOSGitCore` で、別のコピーやリモート URL ではない | 未実施 | |
-| 2.2 | GitKit が 2.21.0 で解決され、解決エラーでアプリのビルドが止まらない | 未実施 | |
+| 2.2 | GitKit が 2.20.1 で解決され、解決エラーでアプリのビルドが止まらない | 未実施 | |
 | 2.3 | `App/` の SwiftUI と `App/ContinuedGitTransfer.swift`（BackgroundTasks）が、このターゲットのビルドに含まれる | 未実施 | |
 
 ### 3. 各画面

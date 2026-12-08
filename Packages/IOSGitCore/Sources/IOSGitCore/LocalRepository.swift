@@ -9,7 +9,7 @@ import Glibc
 
 /// アプリが呼ぶ git 操作。
 ///
-/// ローカル操作は GitKit 2.21.0 の公開 API（`open`、`initialize`、`status`、`add(paths:)`、
+/// ローカル操作は GitKit 2.20.1 の公開 API（`open`、`initialize`、`status`、`add(paths:)`、
 /// `reset(paths:from:)`、`commitDetailed`、`log`、`diff`、`configGet` / `configSet`、
 /// `localBranches`、`currentBranch()`、`checkoutNewBranch`、`checkout`）
 /// に委譲する。commit の著者は、このリポジトリの `.git/config` にある

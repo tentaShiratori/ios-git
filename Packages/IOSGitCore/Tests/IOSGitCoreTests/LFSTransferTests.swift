@@ -9,6 +9,15 @@ import Darwin
 import Glibc
 #endif
 
+/// Darwin の `SOCK_STREAM` は `Int32`。Linux (glibc) では enum なので `rawValue` を取る。
+func streamSocketType() -> Int32 {
+    #if os(Linux)
+    Int32(SOCK_STREAM.rawValue)
+    #else
+    SOCK_STREAM
+    #endif
+}
+
 @Suite("Git LFS（転送）", .serialized)
 struct LFSTransferTests {
     @Test("clone で実体が .git/lfs/objects に揃い、作業ツリーは実体になる")
@@ -362,7 +371,7 @@ private struct RunningLFSServer {
     }
 
     private static func freePort() throws -> UInt16 {
-        let fd = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
+        let fd = socket(AF_INET, streamSocketType(), 0)
         guard fd >= 0 else { throw LFSFixtureError("socket を開けない") }
         defer { close(fd) }
         var reuse: Int32 = 1
@@ -399,7 +408,7 @@ private struct RunningLFSServer {
     }
 
     private static func portAccepts(_ port: UInt16) -> Bool {
-        let fd = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
+        let fd = socket(AF_INET, streamSocketType(), 0)
         guard fd >= 0 else { return false }
         defer { close(fd) }
         var addr = sockaddr_in()
