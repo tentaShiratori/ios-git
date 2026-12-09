@@ -9,10 +9,10 @@ iPad 上で、アプリの Documents の中に作ったフォルダだけを git
 - `docs/spec.md` — 決めたことと、MVP の外。
 - `docs/verification.md` — Linux での確認方法と、iPad で手で確認する項目。
 - `NOTICE` — libgit2 (GPLv2 + linking exception) と GitKit (MIT) の表記。
-- `Packages/IOSGitCore/` — [Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.21.0 に依存する Swift パッケージ。Documents のフォルダ一覧と git init（`Repository.initialize` 相当）、PAT の保存プロトコルとメモリ実装、保存した PAT から作る `CredentialProvider` を公開する。テストは init → add → commit → log と、その公開 API。キーチェーン実装はパッケージに置かない。
+- `Packages/IOSGitCore/` — [Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.21.0 に依存する Swift パッケージ。Documents のフォルダ一覧と git init、`LocalRepository`（status、add、unstage、commit、log、diff、ブランチ、壊れたリポジトリの `RepositoryError`）、PAT の保存プロトコルとメモリ実装、保存した PAT から作る `CredentialProvider` を公開する。Git LFS のオフラインは `GitLFS`。テストは Linux の `swift test`。キーチェーン実装はパッケージに置かない。
 - `.github/workflows/iosgitcore.yml` — `ubuntu-24.04` 上の公式イメージ `swift:6.4.3-noble` で、このパッケージの `swift build` と `swift test` を実行する。
 - `project.yml` — アプリの Xcode プロジェクトの正本。[XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 で `ios-git.xcodeproj` を生成する。
-- `App/` — SwiftUI の殻。Documents のフォルダ一覧、新規フォルダの git init、PAT の設定。キーチェーンへの保存はアプリ側。リモートと Git LFS はまだない。キーチェーンへの実保存と GitHub 認証は未検証。
+- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、PAT の設定。キーチェーンへの保存はアプリ側。リモートと Git LFS の転送はまだない。キーチェーンへの実保存と GitHub 認証は未検証。
 
 ## ビルドとテスト
 

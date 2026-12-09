@@ -2,6 +2,7 @@ import IOSGitCore
 import SwiftUI
 
 /// アプリの Documents にあるフォルダを一覧し、新規フォルダを git init する。
+/// `.git` があるフォルダは、ローカル操作の画面を開く。
 struct DocumentsFolderListView: View {
     @State private var folders: [DocumentsFolder] = []
     @State private var errorMessage: String?
@@ -54,16 +55,16 @@ struct DocumentsFolderListView: View {
                 )
             } else {
                 List(folders) { folder in
-                    HStack {
-                        Image(systemName: folder.isRepository ? "folder.fill" : "folder")
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(folder.name)
-                            Text(folder.isRepository ? "git" : "未初期化")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    if opensRepository(folder) {
+                        NavigationLink {
+                            LocalRepositoryView(directory: folder.url, name: folder.name)
+                        } label: {
+                            folderSummary(folder, caption: "git")
                         }
-                        Spacer()
-                        if !folder.isRepository {
+                    } else {
+                        HStack {
+                            folderSummary(folder, caption: "未初期化")
+                            Spacer()
                             Button("git init") {
                                 initialize(folder)
                             }
@@ -73,6 +74,26 @@ struct DocumentsFolderListView: View {
                 }
             }
         }
+    }
+
+    private func folderSummary(_ folder: DocumentsFolder, caption: String) -> some View {
+        HStack {
+            Image(systemName: folder.isRepository ? "folder.fill" : "folder")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(folder.name)
+                Text(caption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// `.git` がディレクトリでもファイルでも、開いて `LocalRepository` に判定させる。
+    /// ファイルの `.git` は一覧では未初期化にならず、git init で置き換えない。
+    private func opensRepository(_ folder: DocumentsFolder) -> Bool {
+        FileManager.default.fileExists(
+            atPath: folder.url.appendingPathComponent(".git").path
+        )
     }
 
     private var errorIsPresented: Binding<Bool> {
