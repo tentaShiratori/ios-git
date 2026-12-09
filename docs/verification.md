@@ -1,6 +1,6 @@
 # 確認方法
 
-Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には、メモリ上の PAT 保存と、保存した PAT から作った `CredentialProvider` が `Credentials.token` を返すことの確認、ローカル操作、壊れたリポジトリ、`file://` の bare リポジトリに対する clone / fetch / pull / push を含む。設定画面、キーチェーンへの実保存、GitHub への認証、実機、LFS は iPad で手で確認する。本物の GitHub への clone / fetch / pull / push も iPad で手で確認する。アプリの殻のソースはある。Xcode と iPad ではまだ見ていない。
+Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には、メモリ上の PAT 保存と、保存した PAT から作った `CredentialProvider` が `Credentials.token` を返すこと、Git LFS のオフライン（ポインタ、`.git/lfs/objects/`、`lfs` フィルタ、`.gitattributes`）、それに `file://` の bare リポジトリに対する clone / fetch / pull / push を含む。設定画面、キーチェーンへの実保存、GitHub への認証、実機、LFS の転送は iPad と lfs-test-server で手で確認する。本物の GitHub への clone / fetch / pull / push も iPad で手で確認する。アプリの殻のソースはある。Xcode と iPad ではまだ見ていない。
 
 ## Linux
 
@@ -62,13 +62,14 @@ init → add → commit → log の 1 本:
 
 ### PAT の保存（メモリ実装）と `CredentialProvider`
 
+公開した保存プロトコルと、返った `Credentials` を見る。キーチェーン実装はこのコマンドでは動かさない。Linux では Security フレームワークを呼ばない。
+
 - 未保存の読み出しは nil。保存した文字列を読み出せる。前後の空白は除く。別の値で保存し直すと、読み出しは新しい値になる
 - 空白だけを保存しようとすると失敗し、既にあるトークンは残る。エラーの説明にトークン文字列は含まれない
 - 削除すると再び nil。未保存のまま削除しても失敗しない
 - 保存した PAT から作った `CredentialProvider` は、`CredentialKind.userPassword` のとき `Credentials.token` を返す。ユーザー名の既定は GitKit と同じ `x-access-token`。URL に別のユーザー名があっても同じ。呼び出した時点の保存内容を読む
 - 未保存のとき、読み出しに失敗したとき、user/password 以外（SSH 鍵やユーザー名だけ）を求められたときは nil
 - メモリ実装の `description` にトークン文字列は出ない
-- キーチェーン実装はこのコマンドでは動かさない。Linux では Security フレームワークを呼ばない
 
 ### リモート（clone / fetch / pull / push）
 
@@ -81,9 +82,20 @@ init → add → commit → log の 1 本:
 - fetch、push、fast-forward の pull では、進捗コールバックに空でない行が渡る。clone も同じコールバックを GitKit に渡す。`file://` の clone は、GitKit がローカル転送の進捗行を出さないので、行が空でも失敗にしない。`BGContinuedProcessingTask` への接続はここでは見ない。
 - 資格情報は `InMemoryPersonalAccessTokenStore` の `credentialProvider` を渡す。127.0.0.1 の HTTP が Basic 認証の 401 を返し続けるとき、clone / fetch / pull / push は `RemoteGitError.authenticationFailed` で止まる。プロバイダが呼ばれ、保存した PAT がユーザー名 `x-access-token` の Basic 認証に載る。エラーの説明にトークンは出ない。この HTTP は git の中身を返さない。本物の GitHub への認証と、HTTPS での clone / push は未検証。
 
+### Git LFS（オフライン）
+
+`GitLFS` と `LFSPointer`、`LFSObjectStore` 経由。ネットワークには出ない。lfs-test-server は使わない。
+
+- ポインタの生成と解析が公式形式に合う。`version https://git-lfs.github.com/spec/v1`、`oid sha256:` と小文字 64 桁、`size`。空ファイルや、形式に合わないバイト列はポインタにしない。
+- 実体を `.git/lfs/objects/OID[0:2]/OID[2:4]/OID`（ファイル名は oid 全体）に書き、読める。既にある oid は上書きしない。
+- 拡張子を LFS 管理にすると `.gitattributes` に `*.ext filter=lfs diff=lfs merge=lfs -text` が足され、同じパターンが既にあれば足さない。
+- その拡張子を add すると、インデックスに入るのはポインタである。作業ツリーには実体が残る。実体は所定のパスにあり、中身は作業ツリーと一致する。空ファイルはポインタにならない。既にポインタのファイルを add しても、ポインタのテキストを実体として格納しない。
+- ポインタだけ checkout し、格納に実体がないとき、作業ツリーはポインタのままである。格納にあれば実体になる。
+- ローカルな clone の `preparation` で `GitLFS.installFilter()` を呼ぶと、最初の checkout でも同じになる。オブジェクトをコピーしてから checkout すれば実体、無ければポインタ。
+
 アプリターゲットのコンパイルはこのコマンドでは行わない。SwiftUI のソースは Linux の `swift test` に含まれない。Xcode プロジェクトの再生成は `AGENTS.md` の XcodeGen 2.49.0 の手順で、`xcodegen generate` がプロジェクトファイルを書き出すことまでを見る。
 
-メモリ上の PAT 保存と `CredentialProvider` の組み立て、`file://` の clone / fetch / pull / push はこのコマンドで確認する。キーチェーンへの実保存、設定画面、本物の GitHub への認証、GitHub への clone / fetch / pull / push、LFS は確認しない。LFS を Linux で自動確認するときは、公式の lfs-test-server を使う。そのテストはまだない。
+メモリ上の PAT 保存と `CredentialProvider` の組み立て、Git LFS のオフライン、`file://` の clone / fetch / pull / push はこのコマンドで確認する。キーチェーンへの実保存、設定画面、本物の GitHub への認証、GitHub への clone / fetch / pull / push、Git LFS の転送（Batch API、GitHub、lfs-test-server）は確認しない。転送のテストはまだない。
 
 ### CI
 
@@ -101,7 +113,7 @@ init → add → commit → log の 1 本:
 3. `Packages/IOSGitCore` で `swift build` を実行する。
 4. 同じディレクトリで `swift test` を実行する。
 
-通るのは「コマンド」にある init → add → commit → log と、Documents のフォルダと git init と、ローカル操作と、ブランチと、壊れたリポジトリと、メモリ上の PAT 保存と `CredentialProvider` と、`file://` の clone / fetch / pull / push。資格情報の確認はテスト自身が 127.0.0.1 で返す 401 だけを見る。本物の GitHub には繋げない。lfs-test-server は起動しない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証はここでは見ない。
+通るのは「コマンド」にある init → add → commit → log、`LocalRepository` のローカル操作、ブランチ、壊れたリポジトリ、Documents のフォルダと git init、メモリ上の PAT 保存と `CredentialProvider`、Git LFS のオフライン（ポインタ、オブジェクト格納、フィルタ、`.gitattributes`）、それに `file://` の clone / fetch / pull / push。資格情報の確認はテスト自身が 127.0.0.1 で返す 401 だけを見る。本物の GitHub には繋げない。lfs-test-server は起動しない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証はここでは見ない。
 
 ## iPad で手で確認する項目
 
@@ -152,13 +164,13 @@ clone、fetch、pull、push の画面について、次は未実施。この iss
 - ローカル操作: init、status、add、unstage、commit、log、diff、ブランチの一覧・作成・切り替え。commit の前に、そのリポジトリの `user.name` と `user.email` を設定できる。未設定のままでは commit できない。
 - GitHub への clone、fetch、pull、push。pull は fast-forward のときだけ成功し、できないときはエラーで止まる。コンフリクト解決とマージはできない。Linux の `file://` では同じ成否を確認済み。GitHub 上での手確認は未実施。
 - HTTPS の fine-grained PAT をキーチェーンに保存し、アプリを起動し直しても「保存済み」のままである。その PAT で GitHub への clone と push ができる。SSH と OAuth はない。git 操作用の出発点は Contents の読み取り（clone / fetch）と書き込み（push）。公式ドキュメントに「LFS に fine-grained PAT を使える」と明記した一文は見つかっていない。LFS に追加の権限が要るかは未検証。この手確認は未実施。
-- 拡張子を LFS 管理に足すと `.gitattributes` に追記される。
+- 拡張子を LFS 管理に足すと `.gitattributes` に追記される。ポインタ化と、実体が無いときの作業ツリーは Linux の `swift test` で見る。この画面の操作は未実施。
 - clone で LFS の実体を全部取り、`.git/lfs/objects/` に置かれる。push の前に LFS アップロードが通る。
 - GitHub の LFS が、git と同じ fine-grained PAT で通る。clone で実体が取れ、push で実体が届く。
-- LFS のダウンロードに失敗したファイルはポインタのまま残り、「LFS(未取得)」と表示される。
+- LFS のダウンロードに失敗したファイルはポインタのまま残り、「LFS(未取得)」と表示される。ポインタのまま残ることは Linux で見る。表示は未実施。
 - ファイルロックはできない。
 - 長い clone と push で `BGContinuedProcessingTask` の進捗が出て、アプリを切り替えても残り、キャンセルできる。LFS 転送はまだこの進捗に載っていない。同じ `ContinuedGitTransfer` を後から使える。
 
 ## 未検証のもの
 
-上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも、iPad での起動も、ファイルアプリからの Documents 表示も未検証。設定画面、キーチェーンへの実保存、本物の GitHub への認証も未検証。画面に「リポジトリが壊れている」と出るか、著者未設定の commit を画面が止めるかは iPad で未検証。iPad 上での init、status、add、unstage、commit、log、diff、ブランチの作成と切り替え、壊れたリポジトリの表示は未検証。本物の GitHub への clone / fetch / pull / push と、iPad でのそれらの操作と、PAT 未保存のときの設定への誘導と、fast-forward できない pull の画面上の停止と、`BGContinuedProcessingTask` の登録、進捗、キャンセルは未検証。Info.plist の `BGTaskSchedulerPermittedIdentifiers` は WWDC25 session 227 に従って入れた。手順記事の本文にはこのキーが無く、実機での必須性は未検証。`UIBackgroundModes` と Background GPU Access は入れていない。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`（メモリ上の PAT 保存と、`CredentialProvider` が `Credentials.token` を返すこと、ローカル操作、壊れたリポジトリの型と表示用文言、`file://` の bare リポジトリに対する clone / fetch / pull / push、127.0.0.1 の 401 に PAT が渡ることを含む）、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。CI は GitHub の git ホストには繋げない。SwiftUI のソースは `swift test` に含まれない。
+上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも、iPad での起動も、ファイルアプリからの Documents 表示も未検証。設定画面、キーチェーンへの実保存、本物の GitHub への認証も未検証。画面に「リポジトリが壊れている」と出るか、著者未設定の commit を画面が止めるか、status、add、unstage、commit、log、diff、ブランチの作成と切り替えが iPad でできるかは未検証。本物の GitHub への clone / fetch / pull / push と、iPad でのそれらの操作と、PAT 未保存のときの設定への誘導と、fast-forward できない pull の画面上の停止と、`BGContinuedProcessingTask` の登録、進捗、キャンセルは未検証。Info.plist の `BGTaskSchedulerPermittedIdentifiers` は WWDC25 session 227 に従って入れた。手順記事の本文にはこのキーが無く、実機での必須性は未検証。`UIBackgroundModes` と Background GPU Access は入れていない。GitHub の LFS、Batch API、lfs-test-server、「LFS(未取得)」の表示も未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`（メモリ上の PAT 保存と、`CredentialProvider` が `Credentials.token` を返すこと、ローカル操作、壊れたリポジトリ、Git LFS のオフライン、`file://` の bare リポジトリに対する clone / fetch / pull / push、127.0.0.1 の 401 に PAT が渡ることを含む）、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。CI は GitHub の git ホストには繋げない。SwiftUI のソースは `swift test` に含まれない。
