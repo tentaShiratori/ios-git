@@ -1,13 +1,21 @@
 import Foundation
 import GitKit
 
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
+
 /// アプリが呼ぶローカル git 操作。
 ///
-/// 操作は GitKit 2.21.0 の公開 API（`initialize`、`status`、`add(paths:)`、
-/// `reset(paths:from:)`、`commitDetailed`、`log`、`diff`、`configGet` / `configSet`）
+/// 操作は GitKit 2.21.0 の公開 API（`open`、`initialize`、`status`、`add(paths:)`、
+/// `reset(paths:from:)`、`commitDetailed`、`log`、`diff`、`configGet` / `configSet`、
+/// `localBranches`、`currentBranch()`、`checkoutNewBranch`、`checkout`）
 /// に委譲する。commit の著者は、このリポジトリの `.git/config` にある
 /// `user.name` と `user.email` だけを使う。ホストの環境変数やグローバルな
-/// git 設定は見ない。未設定なら commit しない。
+/// git 設定は見ない。未設定なら commit しない。ブランチの削除とリネームはしない。
+/// 壊れた `.git` は修復も再初期化も隔離もしない。
 public final class LocalRepository {
     private let repository: Repository
 
@@ -25,6 +33,31 @@ public final class LocalRepository {
             at: directory,
             initialBranch: initialBranch
         )
+        return LocalRepository(repository: repository)
+    }
+
+    /// 既存の作業ツリーを開く。
+    ///
+    /// 次のときは ``RepositoryError/broken`` を投げ、ディレクトリは変えない。
+    /// `.git` が無い。`.git` が空、またはディレクトリでないなどの不正な届け物。
+    /// `HEAD` や objects が欠けて開けない、または HEAD のコミットを読めない。
+    /// GitKit の `open` は親ディレクトリも探す。このフォルダ自身がリポジトリ
+    /// でないのに親を開いてしまった場合も、壊れているとして扱う。
+    /// 認証失敗や fast-forward できない pull のような操作エラーは、別の型のまま残す。
+    @discardableResult
+    public static func open(at directory: URL) throws -> LocalRepository {
+        let repository = try mapBroken {
+            try Repository.open(at: directory)
+        }
+        guard let workdir = repository.workdirURL, sameDirectory(workdir, directory) else {
+            throw RepositoryError.broken
+        }
+        // オブジェクトが欠けていても `open` 自体は成功することがある。
+        // 先頭のコミットを読めなければ、後続操作の失敗として壊れているとみなす。
+        // コミットがまだ無いリポジトリは空の履歴で、壊れてはいない。
+        try mapBroken {
+            _ = try repository.log(LogQuery(maxCount: 1))
+        }
         return LocalRepository(repository: repository)
     }
 
@@ -129,12 +162,79 @@ public final class LocalRepository {
         }
     }
 
+    /// ローカルブランチの短い名前。並びは GitKit の `localBranches` と同じ。
+    public func localBranches() throws -> [String] {
+        try repository.localBranches()
+    }
+
+    /// 現在チェックアウトしているローカルブランチの短い名前。
+    /// 未出生の HEAD や detached HEAD では nil。
+    public func currentBranch() throws -> String? {
+        try repository.currentBranch()
+    }
+
+    /// 現在の HEAD から `name` のローカルブランチを作り、そこへ切り替える。
+    ///
+    /// 同名のローカルブランチがあるときはブランチを作らず、HEAD も動かさない。
+    /// 強制で既存ブランチを上書きしない。
+    public func createBranch(_ name: String) throws {
+        if try repository.localBranches().contains(name) {
+            throw LocalGitError.branchAlreadyExists(name: name)
+        }
+        _ = try repository.checkoutNewBranch(
+            name: name,
+            startPoint: "HEAD",
+            force: false
+        )
+    }
+
+    /// ローカルブランチ `name` へ切り替える。
+    ///
+    /// `name` は ``localBranches()`` が返す短い名前。ローカルに無い名前
+    /// （リモートブランチ、タグ、SHA を含む）へは切り替えない。作業ツリーの
+    /// 変更で安全にチェックアウトできないときはエラーで止まり、強制しない。
+    public func switchBranch(to name: String) throws {
+        guard try repository.localBranches().contains(name) else {
+            throw LocalGitError.localBranchNotFound(name: name)
+        }
+        do {
+            try repository.checkout(ref: name)
+        } catch let error as Libgit2Error where error.code == GIT_ECONFLICT.rawValue {
+            throw LocalGitError.checkoutBlockedByLocalChanges(branch: name)
+        }
+    }
+
     private func nonBlankLocalConfig(_ key: String) throws -> String? {
         guard let raw = try repository.configGet(key, scope: .local) else {
             return nil
         }
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private static func mapBroken<T>(_ body: () throws -> T) throws -> T {
+        do {
+            return try body()
+        } catch let error as CancellationError {
+            throw error
+        } catch {
+            throw RepositoryError.broken
+        }
+    }
+
+    /// `stat` で同一ディレクトリかを見る。パス文字列の末尾スラッシュや symlink には依存しない。
+    private static func sameDirectory(_ lhs: URL, _ rhs: URL) -> Bool {
+        guard let left = directoryIdentity(lhs), let right = directoryIdentity(rhs) else {
+            return false
+        }
+        return left.dev == right.dev && left.ino == right.ino
+    }
+
+    private static func directoryIdentity(_ url: URL) -> (dev: UInt64, ino: UInt64)? {
+        var info = stat()
+        let rc = url.path.withCString { stat($0, &info) }
+        guard rc == 0 else { return nil }
+        return (UInt64(info.st_dev), UInt64(info.st_ino))
     }
 
     private static func subject(of message: String) -> String {
@@ -146,10 +246,34 @@ public final class LocalRepository {
     }
 }
 
-/// `commit` がリポジトリの著者設定を読めなかったときに投げる。
+/// リポジトリの実体が壊れていて、開けないときに投げる。
+///
+/// ``LocalGitError``（著者未設定、ブランチの衝突、作業ツリーが切り替えを拒む）や、
+/// 後続の認証失敗・fast-forward できない pull とは別の型。修復はしない。
+/// UI は ``displayMessage`` をそのまま出す。
+public enum RepositoryError: Error, Equatable, Sendable {
+    /// `.git` が無い、空、不正な届け物、または `HEAD` や objects が欠けている。
+    case broken
+
+    /// UI に出す文言。``broken`` はこの一文に固定する。
+    public var displayMessage: String {
+        switch self {
+        case .broken:
+            return "リポジトリが壊れている"
+        }
+    }
+}
+
+/// ローカル操作を、決められた条件で止めるときに投げる。
 public enum LocalGitError: Error, Equatable, Sendable {
     /// `user.name` または `user.email` がリポジトリ設定に無い（空白だけも無い扱い）。
     case commitIdentityNotConfigured(missingName: Bool, missingEmail: Bool)
+    /// 同名のローカルブランチが既にある。作成も切り替えもしていない。
+    case branchAlreadyExists(name: String)
+    /// `name` はローカルブランチではない。切り替えない。
+    case localBranchNotFound(name: String)
+    /// 作業ツリーの変更が安全な切り替えを妨げる。強制チェックアウトはしない。
+    case checkoutBlockedByLocalChanges(branch: String)
 }
 
 /// ``LocalRepository/status()`` の結果。
