@@ -12,11 +12,24 @@ iPad 上で、アプリの中に作ったフォルダを git 管理する自分�
 
 ## UI
 
-UI は SwiftUI。最低 iPadOS 26。
+UI は SwiftUI。最低 iPadOS 26。iPhone は対象外。
 
 SwiftPM に iPadOS 専用のプラットフォームはない。`Packages/IOSGitCore` の deployment target は `.iOS(.v26)` とする。これは iPadOS 26 に対応する指定。macOS 13 も書いてある。GitKit 2.21.0 の最低が macOS 13 だからで、Mac アプリは作らない。
 
 長い clone / push / LFS 転送は `BGContinuedProcessingTask` で進捗を出す。
+
+## アプリの置き場所
+
+アプリの殻はリポジトリ直下。
+
+- `project.yml` — [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 の正本。
+- `ios-git.xcodeproj` — `project.yml` から生成してコミットする。手では編集しない。
+- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。
+- `App/Info.plist` — 生成物。`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を含む。
+
+バンドル ID は `jp.tentashiratori.ios-git`。deployment target は iOS / iPadOS 26。ターゲットは iPad 専用（`TARGETED_DEVICE_FAMILY` は iPad）。
+
+git init は `IOSGitCore.initializeRepository`。中で GitKit の `Repository.initialize` を呼ぶ。初期ブランチの既定は `main`。
 
 ## git ライブラリ
 
@@ -37,6 +50,8 @@ MVP に入れる。
 - log
 - diff
 - ブランチの作成と切り替え
+
+開いたリポジトリの画面は `LocalRepository` を呼ぶ。commit の前に、そのリポジトリの `user.name` と `user.email` を設定できる。未設定、または空白だけのままでは commit しない。
 
 ## リモート
 
@@ -80,11 +95,10 @@ libgit2 は GPLv2 + linking exception。リポジトリ直下に `NOTICE` を置
 - Git LFS のファイルロック
 - App Store への公開
 
-## この土台では実装しないもの
+## この殻では実装しないもの
 
-次は MVP に入るが、このリポジトリの土台では実装しない。別 issue にする。
+次は MVP に入るが、アプリの殻にはまだない。別 issue にする。
 
-- アプリ本体 (SwiftUI)
 - リモート (clone / fetch / pull / push)
 - 認証 (PAT とキーチェーン)
 - Git LFS (フィルタ、Batch API、転送、`.gitattributes` への追記)

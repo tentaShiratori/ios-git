@@ -1,0 +1,70 @@
+name: ios-git
+options:
+  bundleIdPrefix: jp.tentashiratori
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "26.0"
+  groupSortPosition: top
+  # LastUpgradeCheck。プロジェクト形式そのものは XcodeGen 2.49.0 の既定。
+  xcodeVersion: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  IOSGitCore:
+    path: Packages/IOSGitCore
+targets:
+  ios-git:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: App
+    dependencies:
+      - package: IOSGitCore
+        product: IOSGitCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: jp.tentashiratori.ios-git
+        PRODUCT_NAME: ios-git
+        IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+        # 2 = iPad。iPhone は対象外。
+        TARGETED_DEVICE_FAMILY: "2"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_PREVIEWS: YES
+        # アプリアイコンはまだ置かない。プリセットの AppIcon 参照を外す。
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: ios-git
+        LSRequiresIPhoneOS: true
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIDeviceFamily:
+          - 2
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+schemes:
+  ios-git:
+    build:
+      targets:
+        ios-git: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+    management:
+      shared: true
+      isShown: true
