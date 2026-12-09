@@ -1,0 +1,36 @@
+ios-git は次のソフトウェアを利用する。
+
+## GitKit
+
+https://github.com/Cocoanetics/GitKit
+
+Copyright (c) 2026 Cocoanetics / Oliver Drobnik
+
+MIT License. GitKit 自身のコード (Swift ラッパと CGitKit の傘モジュール) に適用される。
+全文は上流の LICENSE。
+
+このリポジトリがピンしている版は 2.21.0。
+
+## libgit2
+
+https://github.com/libgit2/libgit2
+
+Copyright (C) the libgit2 contributors
+
+GitKit 2.21.0 が同梱する libgit2 は 1.9.4。
+ライセンスは GNU General Public License version 2 と、次の linking exception。
+例外の原文 (v1.9.4 の COPYING):
+
+    LINKING EXCEPTION
+
+    In addition to the permissions in the GNU General Public License,
+    the authors give you unlimited permission to link the compiled
+    version of this library into combinations with other programs,
+    and to distribute those combinations without any restriction
+    coming from the use of this file.  (The General Public License
+    restrictions do apply in other respects; for example, they cover
+    modification of the file, and distribution when not linked into
+    a combined executable.)
+
+GPL 本文の有効な版は version 2 のみ (v2.2 でも v3 でもない)。
+全文は https://github.com/libgit2/libgit2/blob/v1.9.4/COPYING
