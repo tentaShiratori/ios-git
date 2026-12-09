@@ -7,12 +7,18 @@ struct DocumentsFolderListView: View {
     @State private var folders: [DocumentsFolder] = []
     @State private var errorMessage: String?
     @State private var isPresentingNewFolder = false
+    @State private var isPresentingSettings = false
 
     var body: some View {
         NavigationStack {
             folderList
                 .navigationTitle("Documents")
                 .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("設定") {
+                            isPresentingSettings = true
+                        }
+                    }
                     ToolbarItem(placement: .primaryAction) {
                         Button("新規") {
                             isPresentingNewFolder = true
@@ -26,6 +32,9 @@ struct DocumentsFolderListView: View {
                         isPresentingNewFolder = false
                         reload()
                     }
+                }
+                .sheet(isPresented: $isPresentingSettings) {
+                    PersonalAccessTokenSettingsView()
                 }
                 .alert(
                     "できませんでした",

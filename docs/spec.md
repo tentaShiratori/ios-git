@@ -24,7 +24,7 @@ SwiftPM に iPadOS 専用のプラットフォームはない。`Packages/IOSGit
 
 - `project.yml` — [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 の正本。
 - `ios-git.xcodeproj` — `project.yml` から生成してコミットする。手では編集しない。
-- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。
+- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、PAT の設定。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。
 - `App/Info.plist` — 生成物。`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を含む。
 
 バンドル ID は `jp.tentashiratori.ios-git`。deployment target は iOS / iPadOS 26。ターゲットは iPad 専用（`TARGETED_DEVICE_FAMILY` は iPad）。
@@ -66,7 +66,13 @@ pull は fast-forward のみ。fast-forward できなければエラーで止め
 
 ## 認証
 
-HTTPS + fine-grained PAT をキーチェーンに保存する。MVP に入れる。
+HTTPS + fine-grained PAT をキーチェーンに保存する。MVP に入れる。SSH と OAuth は入れない。
+
+保存先はプロトコルにする。アプリの実装はキーチェーンで、`App/` に置く。Linux のテストはメモリ実装で、Security フレームワークは呼ばない。設定画面で保存と削除ができる。保存したあとはトークン本体を出さず、「保存済み」とだけ示す。ログにも出さない。
+
+GitKit 2.21.0 の `CredentialProvider` に渡す値は `Credentials.token`（`CredentialProviders.token`）。ユーザー名の既定は `x-access-token`。GitHub の HTTPS ではパスワード欄に PAT を入れる。ユーザー名は認証には使われない。
+
+リモートの clone / push はこの保存とは別で、ここでは組み立てた `CredentialProvider` まで。
 
 ## Git LFS
 
@@ -104,8 +110,7 @@ libgit2 は GPLv2 + linking exception。リポジトリ直下に `NOTICE` を置
 
 ## この殻では実装しないもの
 
-次は MVP に入るが、アプリの殻にはまだない。別 issue にする。
+次は MVP に入るが、アプリの殻にはまだない。別 issue にする。PAT の保存と設定画面は殻にある。キーチェーンへの実保存と、その PAT での GitHub 認証は未検証。
 
 - リモート (clone / fetch / pull / push)
-- 認証 (PAT とキーチェーン)
 - Git LFS の画面、Batch API、転送。ポインタ、フィルタ、`.gitattributes` への追記は `Packages/IOSGitCore` の `GitLFS`
