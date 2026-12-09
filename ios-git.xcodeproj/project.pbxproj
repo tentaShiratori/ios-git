@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		02ED8916BFE3BC950E1F70B8 /* PersonalAccessTokenSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9C86CE57968CAB51DF2122 /* PersonalAccessTokenSettingsView.swift */; };
+		15E776C08D9E3EB2AE31AB38 /* ContinuedGitTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C6807538277A0474CD3349A /* ContinuedGitTransfer.swift */; };
+		426E8D72F0E8ED1A3DE90A0D /* RemoteOperationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD15B84E18DA93190E251E65 /* RemoteOperationsView.swift */; };
 		6DDAE5129A4F2BFEE50526F7 /* IOSGitApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D16AAA2C3DFF8E4DC2669D8 /* IOSGitApp.swift */; };
 		874EB30AFF51DFF311950E66 /* KeychainPersonalAccessTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3463EFE624ED89C21D4F43FC /* KeychainPersonalAccessTokenStore.swift */; };
 		A195E614BB315322C64BC503 /* IOSGitCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9E1B9B54B36B181EEB04E61A /* IOSGitCore */; };
@@ -17,11 +19,13 @@
 
 /* Begin PBXFileReference section */
 		3463EFE624ED89C21D4F43FC /* KeychainPersonalAccessTokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainPersonalAccessTokenStore.swift; sourceTree = "<group>"; };
+		4C6807538277A0474CD3349A /* ContinuedGitTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinuedGitTransfer.swift; sourceTree = "<group>"; };
 		4D16AAA2C3DFF8E4DC2669D8 /* IOSGitApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSGitApp.swift; sourceTree = "<group>"; };
 		68727AF4B1F22B7A9F613DD0 /* DocumentsFolderListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentsFolderListView.swift; sourceTree = "<group>"; };
 		7D9C86CE57968CAB51DF2122 /* PersonalAccessTokenSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalAccessTokenSettingsView.swift; sourceTree = "<group>"; };
 		836596F7C1771FE37FDAA42B /* LocalRepositoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalRepositoryView.swift; sourceTree = "<group>"; };
 		A660D4548546E404A3D3F7E6 /* ios-git.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "ios-git.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		AD15B84E18DA93190E251E65 /* RemoteOperationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteOperationsView.swift; sourceTree = "<group>"; };
 		D7EA58008A65DDBBE2F0E80D /* IOSGitCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = IOSGitCore; path = Packages/IOSGitCore; sourceTree = SOURCE_ROOT; };
 		E459A064F3F9B2CA7AE5F659 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -49,12 +53,14 @@
 		3007B30B1B63A7FE96BE96C1 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				4C6807538277A0474CD3349A /* ContinuedGitTransfer.swift */,
 				68727AF4B1F22B7A9F613DD0 /* DocumentsFolderListView.swift */,
 				E459A064F3F9B2CA7AE5F659 /* Info.plist */,
 				4D16AAA2C3DFF8E4DC2669D8 /* IOSGitApp.swift */,
 				3463EFE624ED89C21D4F43FC /* KeychainPersonalAccessTokenStore.swift */,
 				836596F7C1771FE37FDAA42B /* LocalRepositoryView.swift */,
 				7D9C86CE57968CAB51DF2122 /* PersonalAccessTokenSettingsView.swift */,
+				AD15B84E18DA93190E251E65 /* RemoteOperationsView.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -139,11 +145,13 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				15E776C08D9E3EB2AE31AB38 /* ContinuedGitTransfer.swift in Sources */,
 				E2F3F245AD5F2E830B1FDB61 /* DocumentsFolderListView.swift in Sources */,
 				6DDAE5129A4F2BFEE50526F7 /* IOSGitApp.swift in Sources */,
 				874EB30AFF51DFF311950E66 /* KeychainPersonalAccessTokenStore.swift in Sources */,
 				F81A4C5D5835D482CC348974 /* LocalRepositoryView.swift in Sources */,
 				02ED8916BFE3BC950E1F70B8 /* PersonalAccessTokenSettingsView.swift in Sources */,
+				426E8D72F0E8ED1A3DE90A0D /* RemoteOperationsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

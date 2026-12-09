@@ -46,6 +46,12 @@ targets:
         LSRequiresIPhoneOS: true
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        # WWDC25 session 227（Finish tasks in the background）は、continued processing の
+        # 識別子をこの配列へ足し、bundle ID を接頭辞にすると説明している。動的な接尾辞は
+        # wildcard（.*）。手順記事 Performing long-running tasks の本文にはこのキーが
+        # 無い。実機が無ければ提出を拒むかは未検証。Background GPU Access は付けない。
+        BGTaskSchedulerPermittedIdentifiers:
+          - jp.tentashiratori.ios-git.transfer.*
         UIDeviceFamily:
           - 2
         UILaunchScreen: {}
