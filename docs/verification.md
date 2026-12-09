@@ -1,6 +1,6 @@
 # 確認方法
 
-Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には、ローカル操作、壊れたリポジトリ、メモリ上の PAT 保存と `CredentialProvider`、`file://` の bare に対する clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送を含む。設定画面、キーチェーンへの実保存、GitHub への認証、本物の GitHub の git と LFS、実機の操作は、下の「iPad で上から順に確認する」で手で見る。実施日、iPadOS の版、合否、メモの欄がある。結果は未実施のまま置いてある。実施するのはオーナーで、このリストを整える作業では Xcode も iPad も動かしていない。
+Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には、ローカル操作、壊れたリポジトリ、メモリ上の PAT 保存と、保存した PAT から作った `CredentialProvider` が `Credentials.token` を返すこと、`file://` の bare に対する clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送を含む。設定画面、キーチェーンへの実保存、GitHub への認証、本物の GitHub の git と LFS、実機の操作は、下の「iPad で上から順に確認する」で手で見る。実施日、iPadOS の版、合否、メモの欄がある。実施するのはオーナー。
 
 ## Linux
 
@@ -22,7 +22,9 @@ swift test
 
 ### GitKit を直接使う土台の確認
 
-1 本。土台と同じ範囲で、GitKit の API をテストから直接呼ぶ。init → add → commit → log の 1 本:
+1 本。土台と同じ範囲で、GitKit の API をテストから直接呼ぶ。
+
+init → add → commit → log の 1 本:
 
 - `Repository.initialize` でリポジトリを作る
 - ファイルを書き、add する前は status 上で未追跡である
@@ -71,13 +73,14 @@ swift test
 
 ### PAT の保存（メモリ実装）と `CredentialProvider`
 
+公開した保存プロトコルと、返った `Credentials` を見る。キーチェーン実装はこのコマンドでは動かさない。Linux では Security フレームワークを呼ばない。
+
 - 未保存の読み出しは nil。保存した文字列を読み出せる。前後の空白は除く。別の値で保存し直すと、読み出しは新しい値になる
 - 空白だけを保存しようとすると失敗し、既にあるトークンは残る。エラーの説明にトークン文字列は含まれない
 - 削除すると再び nil。未保存のまま削除しても失敗しない
 - 保存した PAT から作った `CredentialProvider` は、`CredentialKind.userPassword` のとき `Credentials.token` を返す。ユーザー名の既定は GitKit と同じ `x-access-token`。URL に別のユーザー名があっても同じ。呼び出した時点の保存内容を読む
 - 未保存のとき、読み出しに失敗したとき、user/password 以外（SSH 鍵やユーザー名だけ）を求められたときは nil
 - メモリ実装の `description` にトークン文字列は出ない
-- キーチェーン実装はこのコマンドでは動かさない。Linux では Security フレームワークを呼ばない
 
 ### リモート（clone / fetch / pull / push）
 
@@ -161,7 +164,7 @@ swift test
 5. lfs-test-server を `127.0.0.1:8080` で起動する。`LFS_ADMINUSER` は `x-access-token`、`LFS_ADMINPASS` は CI 用の固定文字列。コンテンツとメタデータはランナーの一時ディレクトリに置く。待受の確認は bash の `/dev/tcp` で行う。コンテナジョブの既定シェルは `sh` なので、この step は `shell: bash` にする。
 6. `IOSGIT_LFS_TEST_URL`、`IOSGIT_LFS_TEST_USER`、`IOSGIT_LFS_TEST_PASSWORD` をそのサーバーに合わせ、同じディレクトリで `swift test` を実行する。
 
-通るのは init → add → commit → log、Documents のフォルダと git init、ローカル操作、壊れたリポジトリ、メモリ上の PAT 保存と `CredentialProvider`、`file://` の clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送。資格情報の git 側の確認は、テスト自身が 127.0.0.1 で返す 401 だけを見る。本物の GitHub には繋げない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証、GitHub の LFS はここでは見ない。
+通るのは init → add → commit → log、Documents のフォルダと git init、ローカル操作、ブランチ、壊れたリポジトリ、メモリ上の PAT 保存と `CredentialProvider`、`file://` の clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送。資格情報の git 側の確認は、テスト自身が 127.0.0.1 で返す 401 だけを見る。本物の GitHub には繋げない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証、GitHub の LFS はここでは見ない。
 
 ## 実施記録
 
