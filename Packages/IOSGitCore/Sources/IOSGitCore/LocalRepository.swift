@@ -16,14 +16,24 @@ import Glibc
 /// `user.name` と `user.email` だけを使う。ホストの環境変数やグローバルな
 /// git 設定は見ない。未設定なら commit しない。ブランチの削除とリネームはしない。
 /// 壊れた `.git` は修復も再初期化も隔離もしない。
-/// 作るときと開くときに ``GitLFS/installFilter()`` を呼ぶ。転送はしない。
+/// 作るときと開くときに ``GitLFS/installFilter()`` を呼ぶ。
 ///
 /// リモート（clone / fetch / pull / push）もこの型に載せる。相手は GitHub の
 /// HTTPS を想定し、認証が要るときは `CredentialProvider` を渡す。pull は
-/// fast-forward だけ。LFS の転送と、進捗を画面に出す処理はここではしない。
+/// fast-forward だけ。進捗を画面に出す処理はここではしない。
+/// clone と、pull で作業ツリーが動く前に、ポインタが指す LFS を取得する。
+/// push の前に、まだサーバーに無い LFS をアップロードする。libgit2 に
+/// pre-push フックはない。取得に失敗したファイルはポインタのまま残り、
+/// ``unfetchedLFSFiles`` に載る。
 public final class LocalRepository {
     /// GitKit のハンドル。リモート操作はこのモジュール内から使う。
     let repository: Repository
+
+    /// clone と pull で実体を取れなかった LFS。
+    ///
+    /// 空なら、ポインタが無かったか、全部取得できた。各要素の
+    /// ``LFSUnfetchedFile/displayMessage`` は「LFS(未取得)」。表示は UI の issue。
+    public internal(set) var unfetchedLFSFiles: [LFSUnfetchedFile] = []
 
     init(repository: Repository) {
         self.repository = repository

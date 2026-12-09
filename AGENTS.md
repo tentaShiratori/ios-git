@@ -9,10 +9,10 @@ iPad 上で、アプリの Documents の中に作ったフォルダだけを git
 - `docs/spec.md` — 決めたことと、MVP の外。
 - `docs/verification.md` — Linux での確認方法と、iPad で手で確認する項目。
 - `NOTICE` — libgit2 (GPLv2 + linking exception) と GitKit (MIT) の表記。
-- `Packages/IOSGitCore/` — [Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.21.0 に依存する Swift パッケージ。Documents のフォルダ一覧と git init、`LocalRepository`（status、add、unstage、commit、log、diff、ブランチ、壊れたリポジトリの `RepositoryError`、clone / fetch / pull / push）、PAT の保存プロトコルとメモリ実装、保存した PAT から作る `CredentialProvider` を公開する。Git LFS のオフラインは `GitLFS`。テストは Linux の `swift test`。キーチェーン実装はパッケージに置かない。
-- `.github/workflows/iosgitcore.yml` — `ubuntu-24.04` 上の公式イメージ `swift:6.4.3-noble` で、このパッケージの `swift build` と `swift test` を実行する。
+- `Packages/IOSGitCore/` — [Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.21.0 に依存する Swift パッケージ。Documents のフォルダ一覧と git init、`LocalRepository`（status、add、unstage、commit、log、diff、ブランチ、壊れたリポジトリの `RepositoryError`、clone / fetch / pull / push、Git LFS のポインタと転送）、PAT の保存プロトコルとメモリ実装、保存した PAT から作る `CredentialProvider` を公開する。Git LFS のオフラインは `GitLFS`。テストは Linux の `swift test`。キーチェーン実装はパッケージに置かない。
+- `.github/workflows/iosgitcore.yml` — `ubuntu-24.04` 上の公式イメージ `swift:6.4.3-noble` で、lfs-test-server を立ててから、このパッケージの `swift build` と `swift test` を実行する。
 - `project.yml` — アプリの Xcode プロジェクトの正本。[XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 で `ios-git.xcodeproj` を生成する。
-- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、GitHub の HTTPS clone と既存リポジトリの fetch / pull / push、PAT の設定。長い clone と push は `BGContinuedProcessingTask` に載せる。キーチェーンへの保存はアプリ側。Git LFS のオフラインはパッケージにあり、転送の画面はまだない。キーチェーンへの実保存、GitHub 認証、リモート画面、バックグラウンド進捗は未検証。
+- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、GitHub の HTTPS clone と既存リポジトリの fetch / pull / push、PAT の設定。長い clone と push は `BGContinuedProcessingTask` に載せる。キーチェーンへの保存はアプリ側。Git LFS のオフラインと Batch API の転送はパッケージにあり、転送の画面はまだない。キーチェーンへの実保存、GitHub 認証、リモート画面、バックグラウンド進捗は未検証。
 
 ## ビルドとテスト
 
@@ -43,9 +43,10 @@ GitHub Actions の [`.github/workflows/iosgitcore.yml`](.github/workflows/iosgit
 - ランナーは `ubuntu-24.04` に固定する。`ubuntu-latest` は将来別の Ubuntu へ移ることがある。
 - Swift は[公式 Docker イメージ](https://hub.docker.com/_/swift)の `swift:6.4.3-noble`（Ubuntu 24.04、Swift 6.4.3）を `container:` で使う。手元の土台で通した Swift 6.4.2 と同じ 6.4 系。
 - [`swift-actions/setup-swift`](https://github.com/swift-actions/setup-swift) は使わない。最新安定版が Swift 6.4 系を入れられるかは未確認。
-- イメージのデフォルトユーザーは root。`sudo` は付けない。`apt-get update` のあと `zlib1g-dev`、`libssl-dev`、`pkg-config`、`ca-certificates` を入れる。イメージには git が入っているので、そのままでチェックアウトできる。
+- イメージのデフォルトユーザーは root。`sudo` は付けない。`apt-get update` のあと `zlib1g-dev`、`libssl-dev`、`pkg-config`、`ca-certificates`、`golang-go` を入れる。イメージには git が入っているので、そのままでチェックアウトできる。
+- `CGO_ENABLED=0 go install github.com/git-lfs/lfs-test-server@v0.4.1-0.20251217053250-d27ad23fddc1` でバイナリを `/usr/local/bin` に置く。
 - 作業ディレクトリは `Packages/IOSGitCore`。
-- lfs-test-server はこのワークフローでは起動しない。LFS の自動確認は後続の issue で足す。
+- `swift test` の前に lfs-test-server を `127.0.0.1:8080` で起動する。管理ユーザーは `x-access-token`、パスワードは CI 用の固定文字列。テストは `IOSGIT_LFS_TEST_URL` / `IOSGIT_LFS_TEST_USER` / `IOSGIT_LFS_TEST_PASSWORD` を見て、そのサーバーを使う。環境変数が無いときは、テスト自身が PATH 上の `lfs-test-server` を一時ポートで起動する。
 
 ## アプリプロジェクトの再生成 (XcodeGen)
 
@@ -75,9 +76,10 @@ Linux で確認できるのは `Packages/IOSGitCore` の `swift build` と `swif
 - Xcode でのビルド
 - SwiftUI の UI
 - iPad / iPadOS 上での起動と操作
-- リモート (clone / fetch / pull / push)
+- リモートの GitHub 上での clone / fetch / pull / push（`file://` の bare は Linux の `swift test`）
 - 認証のキーチェーンへの実保存、設定画面、GitHub への認証（メモリ上の保存と `CredentialProvider` は Linux の `swift test`）
-- Git LFS
+- GitHub の LFS が、git と同じ fine-grained PAT で通るか。必要な権限も未検証。Linux で見るのは lfs-test-server への Batch API と basic 転送
+- 「LFS(未取得)」の画面表示（ポインタのまま残ることと、結果の `displayMessage` は Linux の `swift test`）
 - `BGContinuedProcessingTask` の進捗
 - ファイルアプリからの Documents 共有 (`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace`)
 

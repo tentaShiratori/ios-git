@@ -20,10 +20,21 @@ extension LocalRepository {
                 from: url,
                 to: directory,
                 credentials: credentials,
-                progress: progress
+                progress: progress,
+                preparation: RepositoryPreparation { _ in
+                    try GitLFS.installFilter()
+                }
             )
         }
-        return LocalRepository(repository: repository)
+        let local = LocalRepository(repository: repository)
+        // GitKit の preparation は fetch より前なので、ここではまだポインタを読めない。
+        // checkout のあとで取得し、取れたファイルだけ作業ツリーを実体に戻す。
+        local.unfetchedLFSFiles = try local.fetchLFSForWorktree(
+            remote: "origin",
+            treeish: "HEAD",
+            credentials: credentials
+        )
+        return local
     }
 
     /// 設定済みの `remote`（名前、または URL）から fetch する。
@@ -61,7 +72,18 @@ extension LocalRepository {
             throw RemoteGitError.detachedHead
         }
         try fetch(remote: remote, credentials: credentials, progress: progress)
-        return try fastForward(merging: trackingRef(remote: remote, branch: branch))
+        let ref = try trackingRef(remote: remote, branch: branch)
+        // checkout より前に実体だけ置く。作業ツリーはまだ動かさない。
+        // ここでポインタを実体に戻すと、fast-forward が作業ツリーの変更と見なす。
+        if (try? repository.objectMetadata(of: ref)) != nil {
+            try downloadLFSObjects(remote: remote, treeish: ref, credentials: credentials)
+        }
+        let outcome = try fastForward(merging: ref)
+        if (try? repository.objectMetadata(of: ref)) != nil {
+            try materializeLFS(treeish: ref)
+            unfetchedLFSFiles = try unfetchedPointers(in: ref)
+        }
+        return outcome
     }
 
     /// 現在のブランチを `remote` に push する。
@@ -76,6 +98,7 @@ extension LocalRepository {
         guard let branch = try currentBranch() else {
             throw RemoteGitError.detachedHead
         }
+        try uploadLFSBeforePush(remote: remote, branch: branch, credentials: credentials)
         let refspec = "refs/heads/\(branch):refs/heads/\(branch)"
         try mapAuthentication {
             try repository.push(
