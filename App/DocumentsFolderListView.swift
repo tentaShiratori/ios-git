@@ -7,6 +7,7 @@ struct DocumentsFolderListView: View {
     @State private var folders: [DocumentsFolder] = []
     @State private var errorMessage: String?
     @State private var isPresentingNewFolder = false
+    @State private var isPresentingClone = false
     @State private var isPresentingSettings = false
 
     var body: some View {
@@ -20,6 +21,11 @@ struct DocumentsFolderListView: View {
                         }
                     }
                     ToolbarItem(placement: .primaryAction) {
+                        Button("clone") {
+                            isPresentingClone = true
+                        }
+                    }
+                    ToolbarItem(placement: .primaryAction) {
                         Button("新規") {
                             isPresentingNewFolder = true
                         }
@@ -30,6 +36,12 @@ struct DocumentsFolderListView: View {
                 .sheet(isPresented: $isPresentingNewFolder) {
                     NewRepositoryFolderView {
                         isPresentingNewFolder = false
+                        reload()
+                    }
+                }
+                .sheet(isPresented: $isPresentingClone) {
+                    CloneRepositoryView {
+                        isPresentingClone = false
                         reload()
                     }
                 }
@@ -51,7 +63,7 @@ struct DocumentsFolderListView: View {
                 ContentUnavailableView(
                     "フォルダがありません",
                     systemImage: "folder",
-                    description: Text("新規フォルダを作ると、その場で git init します。")
+                    description: Text("新規フォルダを作ると、その場で git init します。GitHub の HTTPS URL からは clone できます。")
                 )
             } else {
                 List(folders) { folder in
@@ -188,7 +200,7 @@ private struct NewRepositoryFolderView: View {
     }
 }
 
-private enum ApplicationDocuments {
+enum ApplicationDocuments {
     static func url() throws -> URL {
         guard let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
             throw ApplicationDocumentsError.missing
@@ -197,7 +209,7 @@ private enum ApplicationDocuments {
     }
 }
 
-private enum ApplicationDocumentsError: LocalizedError {
+enum ApplicationDocumentsError: LocalizedError {
     case missing
 
     var errorDescription: String? {

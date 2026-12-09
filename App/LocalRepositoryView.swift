@@ -7,7 +7,7 @@ import SwiftUI
 /// `LocalRepository` に委譲する。著者は、このリポジトリの `user.name` と
 /// `user.email` を commit の前に保存する。未設定のままでは commit しない。
 /// `RepositoryError` のときは ``RepositoryError/displayMessage`` だけを出す。
-/// 修復、再初期化、リモート、認証、LFS は出さない。
+/// 修復、再初期化、LFS は出さない。リモートは「リモート」の画面。
 struct LocalRepositoryView: View {
     let directory: URL
     let name: String
@@ -82,6 +82,10 @@ struct LocalRepositoryView: View {
                 diffView
             case .branches:
                 branchForm
+            case .remote:
+                RemoteOperationsView(directory: directory) {
+                    load(replaceIdentityFields: false)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -582,6 +586,7 @@ private enum Screen: String, CaseIterable, Identifiable {
     case log
     case diff
     case branches
+    case remote
 
     var id: String { rawValue }
 
@@ -595,6 +600,8 @@ private enum Screen: String, CaseIterable, Identifiable {
             "差分"
         case .branches:
             "ブランチ"
+        case .remote:
+            "リモート"
         }
     }
 }
