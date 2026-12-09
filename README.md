@@ -4,7 +4,9 @@ iPad 上で、アプリの Documents の中に作ったフォルダを git 管�
 
 仕様は [`docs/spec.md`](docs/spec.md)。確認方法は [`docs/verification.md`](docs/verification.md)。次の担当向けのビルド手順は [`AGENTS.md`](AGENTS.md)。libgit2 のライセンス表記は [`NOTICE`](NOTICE)。
 
-git とファイルまわりのロジックは `Packages/IOSGitCore` に置く。Linux でテストできる Swift パッケージで、[GitKit](https://github.com/Cocoanetics/GitKit) 2.21.0 に依存する。アプリ本体 (SwiftUI)、リモート、認証、Git LFS はまだない。
+git とファイルまわりのロジックは `Packages/IOSGitCore` に置く。Linux でテストできる Swift パッケージで、[GitKit](https://github.com/Cocoanetics/GitKit) 2.21.0 に依存する。
+
+アプリの殻はリポジトリ直下の [`App/`](App)。Xcode プロジェクトの正本は [`project.yml`](project.yml) で、[XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 が `ios-git.xcodeproj` を生成する。生成したプロジェクトもコミットしてある。起動すると Documents のフォルダを一覧し、新規フォルダを作って git init できる。バンドル ID は `jp.tentashiratori.ios-git`。iPad 専用で、最低 iPadOS 26。リモート、認証、Git LFS はまだない。Xcode でのビルドと iPad での起動は未検証。再生成の手順は [`AGENTS.md`](AGENTS.md)。
 
 ## Linux での確認
 

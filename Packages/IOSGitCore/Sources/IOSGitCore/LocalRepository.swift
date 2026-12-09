@@ -16,6 +16,7 @@ import Glibc
 /// `user.name` と `user.email` だけを使う。ホストの環境変数やグローバルな
 /// git 設定は見ない。未設定なら commit しない。ブランチの削除とリネームはしない。
 /// 壊れた `.git` は修復も再初期化も隔離もしない。
+/// 作るときと開くときに ``GitLFS/installFilter()`` を呼ぶ。転送はしない。
 public final class LocalRepository {
     private let repository: Repository
 
@@ -29,6 +30,7 @@ public final class LocalRepository {
         at directory: URL,
         initialBranch: String = "main"
     ) throws -> LocalRepository {
+        try GitLFS.installFilter()
         let repository = try Repository.initialize(
             at: directory,
             initialBranch: initialBranch
@@ -38,6 +40,7 @@ public final class LocalRepository {
 
     /// 既存の作業ツリーを開く。
     ///
+    /// 先に ``GitLFS/installFilter()`` を呼ぶ。その失敗は壊れたリポジトリにしない。
     /// 次のときは ``RepositoryError/broken`` を投げ、ディレクトリは変えない。
     /// `.git` が無い。`.git` が空、またはディレクトリでないなどの不正な届け物。
     /// `HEAD` や objects が欠けて開けない、または HEAD のコミットを読めない。
@@ -46,6 +49,7 @@ public final class LocalRepository {
     /// 認証失敗や fast-forward できない pull のような操作エラーは、別の型のまま残す。
     @discardableResult
     public static func open(at directory: URL) throws -> LocalRepository {
+        try GitLFS.installFilter()
         let repository = try mapBroken {
             try Repository.open(at: directory)
         }

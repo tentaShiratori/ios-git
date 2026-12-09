@@ -12,11 +12,24 @@ iPad 上で、アプリの中に作ったフォルダを git 管理する自分�
 
 ## UI
 
-UI は SwiftUI。最低 iPadOS 26。
+UI は SwiftUI。最低 iPadOS 26。iPhone は対象外。
 
 SwiftPM に iPadOS 専用のプラットフォームはない。`Packages/IOSGitCore` の deployment target は `.iOS(.v26)` とする。これは iPadOS 26 に対応する指定。macOS 13 も書いてある。GitKit 2.21.0 の最低が macOS 13 だからで、Mac アプリは作らない。
 
 長い clone / push / LFS 転送は `BGContinuedProcessingTask` で進捗を出す。
+
+## アプリの置き場所
+
+アプリの殻はリポジトリ直下。
+
+- `project.yml` — [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 の正本。
+- `ios-git.xcodeproj` — `project.yml` から生成してコミットする。手では編集しない。
+- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。
+- `App/Info.plist` — 生成物。`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を含む。
+
+バンドル ID は `jp.tentashiratori.ios-git`。deployment target は iOS / iPadOS 26。ターゲットは iPad 専用（`TARGETED_DEVICE_FAMILY` は iPad）。
+
+git init は `IOSGitCore.initializeRepository`。中で GitKit の `Repository.initialize` を呼ぶ。初期ブランチの既定は `main`。
 
 ## git ライブラリ
 
@@ -38,6 +51,8 @@ MVP に入れる。
 - diff
 - ブランチの作成と切り替え
 
+開いたリポジトリの画面は `LocalRepository` を呼ぶ。commit の前に、そのリポジトリの `user.name` と `user.email` を設定できる。未設定、または空白だけのままでは commit しない。
+
 ## リモート
 
 リモートは GitHub だけ。MVP に入れる。
@@ -55,17 +70,24 @@ HTTPS + fine-grained PAT をキーチェーンに保存する。MVP に入れる
 
 ## Git LFS
 
-Git LFS も MVP に入れる。
+Git LFS も MVP に入れる。オフライン（ポインタ、ローカルの実体、フィルタ、`.gitattributes`）と、ネットワーク転送は分けて実装する。転送はこのオフライン部分には入らない。
 
-- GitKit の `GitFilters` に `lfs` フィルタを登録する。clean でポインタ化し、smudge で実体化する。
-- 実体は `.git/lfs/objects/` に置く。
+オフライン:
+
+- ポインタは [Git LFS の v1](https://github.com/git-lfs/git-lfs/blob/main/docs/spec.md)。`version https://git-lfs.github.com/spec/v1`、`oid sha256:` に小文字 16 進 64 桁、`size` にバイト数。各行は `{key} {value}\n`。`version` が先頭で、残りのキーは昇順。ポインタ自体は 1024 バイト未満。空ファイルはポインタにせず、そのまま通す。
+- 実体は `.git/lfs/objects/` に置く。配置は git-lfs と同じ `OID[0:2]/OID[2:4]/OID`（ファイル名は oid 全体）。例: `.git/lfs/objects/4d/7a/4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393`。既にある oid は上書きしない。
+- GitKit の `GitFilters` に名前 `lfs` のフィルタを、ストリーム API（`GitFilter` / `GitFilterStream`）で登録する。clean は実体をポインタにして格納へ書く。入力が既にポインタなら、格納せずそのまま出す。smudge は格納にあれば実体を書き、無ければポインタをそのまま残す。ここではダウンロードしない。
+- フィルタはプロセス全体のレジストリ。`LocalRepository` を作るときと開くときに `GitLFS.installFilter()` を呼ぶ。clone では GitKit の `clone(…preparation:)` が最初の checkout の前に渡すクロージャの中でも呼ぶ。
+- 「この拡張子を LFS で管理する」は `GitLFS.track(fileExtension:in:)`。`.gitattributes` へ `*.ext filter=lfs diff=lfs merge=lfs -text` を追記する。同じパターンが既に `filter=lfs` なら足さない。
+
+転送（後続）:
+
 - [Batch API](https://github.com/git-lfs/git-lfs/blob/main/docs/api/batch.md) と basic 転送を使う。
 - clone のときに LFS オブジェクトを全部取る。
 - push の前に LFS のアップロードを必ず通す。libgit2 には pre-push フックがない。
-- アプリから「この拡張子を LFS で管理する」ができる。実装は `.gitattributes` への追記。
-- ダウンロードに失敗したら、ポインタのまま置いて「LFS(未取得)」と表示する。
+- ダウンロードに失敗したら、ポインタのまま置いて「LFS(未取得)」と表示する。表示は UI の issue。
 - LFS の認証は git と同じ PAT を使う。
-- 将来の Linux テストは、公式の [lfs-test-server](https://github.com/git-lfs/lfs-test-server) を使う。
+- 転送の Linux テストは、公式の [lfs-test-server](https://github.com/git-lfs/lfs-test-server) を使う。
 
 ## ライセンス
 
@@ -80,11 +102,10 @@ libgit2 は GPLv2 + linking exception。リポジトリ直下に `NOTICE` を置
 - Git LFS のファイルロック
 - App Store への公開
 
-## この土台では実装しないもの
+## この殻では実装しないもの
 
-次は MVP に入るが、このリポジトリの土台では実装しない。別 issue にする。
+次は MVP に入るが、アプリの殻にはまだない。別 issue にする。
 
-- アプリ本体 (SwiftUI)
 - リモート (clone / fetch / pull / push)
 - 認証 (PAT とキーチェーン)
-- Git LFS (フィルタ、Batch API、転送、`.gitattributes` への追記)
+- Git LFS の画面、Batch API、転送。ポインタ、フィルタ、`.gitattributes` への追記は `Packages/IOSGitCore` の `GitLFS`
