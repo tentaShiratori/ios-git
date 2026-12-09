@@ -24,7 +24,7 @@ SwiftPM に iPadOS 専用のプラットフォームはない。`Packages/IOSGit
 
 - `project.yml` — [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 の正本。
 - `ios-git.xcodeproj` — `project.yml` から生成してコミットする。手では編集しない。
-- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、GitHub HTTPS の clone、既存リポジトリの fetch / pull / push、PAT の設定、Git LFS の拡張子追跡と「LFS(未取得)」の表示。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。長い clone、pull、push（LFS の転送を含む）は `BGContinuedProcessingTask`。iPad での操作は未検証。
+- `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、GitHub HTTPS の clone、既存リポジトリの fetch / pull / push、PAT の設定、Git LFS の拡張子追跡と「LFS(未取得)」の表示。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。長い clone、pull、push（LFS の転送を含む）は `BGContinuedProcessingTask`。iPad での操作は未検証。転送は `Packages/IOSGitCore`。
 - `App/Info.plist` — 生成物。`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を含む。
 
 バンドル ID は `jp.tentashiratori.ios-git`。deployment target は iOS / iPadOS 26。ターゲットは iPad 専用（`TARGETED_DEVICE_FAMILY` は iPad）。
@@ -112,4 +112,4 @@ libgit2 は GPLv2 + linking exception。リポジトリ直下に `NOTICE` を置
 
 ## 殻の画面
 
-PAT の保存と設定画面、ローカル操作、リモートの clone / fetch / pull / push、Git LFS の拡張子追跡と「LFS(未取得)」の表示は殻にある。ポインタ、フィルタ、`.gitattributes`、Batch API と basic 転送は `Packages/IOSGitCore`。キーチェーンへの実保存と、その PAT での GitHub 認証、iPad での操作、`BGContinuedProcessingTask` の進捗、GitHub の LFS は未検証。ファイルロックの画面は無い。
+PAT の保存と設定画面、ローカル操作、リモートの clone / fetch / pull / push、Git LFS の拡張子追跡と「LFS(未取得)」の表示は殻にある。ポインタ、フィルタ、`.gitattributes`、Batch API と basic 転送は `Packages/IOSGitCore`。キーチェーンへの実保存と、その PAT での GitHub 認証、iPad での操作、`BGContinuedProcessingTask` の進捗、GitHub の LFS が同じ PAT で通るかは未検証。ファイルロックの画面は無い。
