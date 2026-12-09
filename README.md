@@ -6,7 +6,7 @@ iPad 上で、アプリの Documents の中に作ったフォルダを git 管�
 
 git とファイルまわりのロジックは `Packages/IOSGitCore` に置く。Linux でテストできる Swift パッケージで、[GitKit](https://github.com/Cocoanetics/GitKit) 2.21.0 に依存する。
 
-アプリの殻はリポジトリ直下の [`App/`](App)。Xcode プロジェクトの正本は [`project.yml`](project.yml) で、[XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 が `ios-git.xcodeproj` を生成する。生成したプロジェクトもコミットしてある。起動すると Documents のフォルダを一覧し、新規フォルダを作って git init できる。設定で fine-grained PAT を保存・削除できる。保存後は「保存済み」とだけ示す。キーチェーン実装はアプリ側で、Linux のテストはメモリ実装。バンドル ID は `jp.tentashiratori.ios-git`。iPad 専用で、最低 iPadOS 26。リモートと Git LFS はまだない。Xcode でのビルド、iPad での起動、キーチェーンへの実保存、GitHub への認証は未検証。再生成の手順は [`AGENTS.md`](AGENTS.md)。
+アプリの殻はリポジトリ直下の [`App/`](App)。Xcode プロジェクトの正本は [`project.yml`](project.yml) で、[XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 が `ios-git.xcodeproj` を生成する。生成したプロジェクトもコミットしてある。起動すると Documents のフォルダを一覧し、新規フォルダを作って git init できる。開いたリポジトリではローカル操作ができる。設定で fine-grained PAT を保存・削除できる。保存後は「保存済み」とだけ示す。キーチェーン実装はアプリ側で、Linux のテストはメモリ実装。バンドル ID は `jp.tentashiratori.ios-git`。iPad 専用で、最低 iPadOS 26。リモート操作の画面と Git LFS の画面はまだない。clone / pull / push と LFS の Batch API は `Packages/IOSGitCore` にある。Xcode でのビルド、iPad での起動、キーチェーンへの実保存、GitHub への認証は未検証。再生成の手順は [`AGENTS.md`](AGENTS.md)。
 
 ## Linux での確認
 

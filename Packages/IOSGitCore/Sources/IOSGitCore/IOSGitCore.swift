@@ -7,6 +7,7 @@ import GitKit
 /// 壊れたリポジトリは `RepositoryError`。fast-forward できない pull は `RemoteGitError`。
 /// LFS の取得失敗は `LFSUnfetchedFile`。アップロードの失敗は `LFSTransferError`。
 /// PAT の保存と、そこから作る `CredentialProvider` も公開する。キーチェーン実装はアプリ側。
+/// Git LFS のオフライン部分は `GitLFS`。
 public enum IOSGitCore {
     /// モジュール名。後続の API はこの名前空間に載せる。
     public static var moduleName: String {
