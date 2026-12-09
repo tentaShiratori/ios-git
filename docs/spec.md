@@ -8,15 +8,15 @@ iPad 上で、アプリの中に作ったフォルダを git 管理する自分�
 
 `.git` が他のアプリに壊されるリスクは受け入れる。壊れたら「リポジトリが壊れている」と表示するだけにする。修復、再初期化、`.git` の隔離はしない。
 
-次を壊れたリポジトリとする。`.git` がない。`.git` が空か、ディレクトリでないなどの不正な届け物。`HEAD` や objects が欠けて、開けない、または履歴を読めない。判定は `LocalRepository.open(at:)` が行い、`RepositoryError.broken` を投げる。表示用の文言は、そのエラーの `displayMessage` から得る「リポジトリが壊れている」に固定する。認証失敗や fast-forward できない pull のような操作エラーは別の型で、このケースにしない。
+次を壊れたリポジトリとする。`.git` がない。`.git` が空か、ディレクトリでないなどの不正な届け物。`HEAD` や objects が欠けて、開けない、または履歴を読めない。判定は `LocalRepository.open(at:)` が行い、`RepositoryError.broken` を投げる。表示用の文言は、そのエラーの `displayMessage` から得る「リポジトリが壊れている」に固定する。認証失敗や fast-forward できない pull のような操作エラーは別の型で、このケースにしない。一覧では、`.git` が無いフォルダは開かず「git init」のままにする。`.git` がファイルのものも含め、開いた結果が `RepositoryError.broken` のときは、その文言だけを出す。
 
 ## UI
 
 UI は SwiftUI。最低 iPadOS 26。iPhone は対象外。
 
-SwiftPM に iPadOS 専用のプラットフォームはない。`Packages/IOSGitCore` の deployment target は `.iOS(.v26)` とする。これは iPadOS 26 に対応する指定。macOS 13 も書いてある。GitKit 2.21.0 の最低が macOS 13 だからで、Mac アプリは作らない。
+SwiftPM に iPadOS 専用のプラットフォームはない。`Packages/IOSGitCore` の deployment target は `.iOS(.v26)` とする。これは iPadOS 26 に対応する指定。macOS 13 も書いてある。GitKit 2.20.1 の最低が macOS 13 だからで、Mac アプリは作らない。
 
-長い clone / push / LFS 転送は `BGContinuedProcessingTask` で進捗を出す。
+長い clone、pull、push（LFS の転送を含む）は `BGContinuedProcessingTask` で進捗を出す。fetch は載せない。
 
 ## アプリの置き場所
 
@@ -25,7 +25,7 @@ SwiftPM に iPadOS 専用のプラットフォームはない。`Packages/IOSGit
 - `project.yml` — [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.0 の正本。
 - `ios-git.xcodeproj` — `project.yml` から生成してコミットする。手では編集しない。
 - `App/` — SwiftUI。Documents のフォルダ一覧、新規フォルダの git init、開いたリポジトリのローカル操作、GitHub HTTPS の clone、既存リポジトリの fetch / pull / push、PAT の設定、Git LFS の拡張子追跡と「LFS(未取得)」の表示。壊れたリポジトリは `RepositoryError.broken` の `displayMessage` だけを出す。長い clone、pull、push（LFS の転送を含む）は `BGContinuedProcessingTask`。iPad での操作は未検証。転送は `Packages/IOSGitCore`。
-- `App/Info.plist` — 生成物。`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を含む。
+- `App/Info.plist` — 生成物。`UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を含む。`BGTaskSchedulerPermittedIdentifiers` は `jp.tentashiratori.ios-git.transfer.*`。`UIBackgroundModes` は含まない。
 
 バンドル ID は `jp.tentashiratori.ios-git`。deployment target は iOS / iPadOS 26。ターゲットは iPad 専用（`TARGETED_DEVICE_FAMILY` は iPad）。
 
@@ -33,9 +33,9 @@ git init は `IOSGitCore.initializeRepository`。中で GitKit の `Repository.i
 
 ## git ライブラリ
 
-[Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.x を使う。ピンは 2.21.0。
+[Cocoanetics/GitKit](https://github.com/Cocoanetics/GitKit) 2.x を使う。ピンは 2.20.1（revision `320327936f247b01e3e144d15b5b8a3e9a114f3a`）。2.21.0 は `PrivateIndex.refresh` の `let scan = … { try scan(paths:) }` を、Xcode 26.3 の Swift 6.2.3 が型推論できない。この Intel Mac の macOS 15.8.3 で動かせる Xcode は 26.3 までで、26.4 以降は macOS 26.2 以上が要る。2.20.1 にそのファイルは無く、使っている公開 API はここにある。
 
-- 2.21.0 時点の libgit2 は 1.9.4
+- 2.20.1 時点の libgit2 は 1.9.4
 - GitKit の swift-tools-version は 6.1
 - 利用側は `import GitKit`
 
@@ -70,9 +70,9 @@ HTTPS + fine-grained PAT をキーチェーンに保存する。MVP に入れる
 
 保存先はプロトコルにする。アプリの実装はキーチェーンで、`App/` に置く。Linux のテストはメモリ実装で、Security フレームワークは呼ばない。設定画面で保存と削除ができる。保存したあとはトークン本体を出さず、「保存済み」とだけ示す。ログにも出さない。
 
-GitKit 2.21.0 の `CredentialProvider` に渡す値は `Credentials.token`（`CredentialProviders.token`）。ユーザー名の既定は `x-access-token`。GitHub の HTTPS ではパスワード欄に PAT を入れる。ユーザー名は認証には使われない。
+GitKit 2.20.1 の `CredentialProvider` に渡す値は `Credentials.token`（`CredentialProviders.token`）。ユーザー名の既定は `x-access-token`。GitHub の HTTPS ではパスワード欄に PAT を入れる。ユーザー名は認証には使われない。
 
-リモートの clone / push はこの保存とは別で、ここでは組み立てた `CredentialProvider` まで。
+clone / fetch / pull / push は、この保存から作った `CredentialProvider` を渡す。操作そのものは「リモート」に書いた。
 
 ## Git LFS
 
@@ -112,4 +112,4 @@ libgit2 は GPLv2 + linking exception。リポジトリ直下に `NOTICE` を置
 
 ## 殻の画面
 
-PAT の保存と設定画面、ローカル操作、リモートの clone / fetch / pull / push、Git LFS の拡張子追跡と「LFS(未取得)」の表示は殻にある。ポインタ、フィルタ、`.gitattributes`、Batch API と basic 転送は `Packages/IOSGitCore`。キーチェーンへの実保存と、その PAT での GitHub 認証、iPad での操作、`BGContinuedProcessingTask` の進捗、GitHub の LFS が同じ PAT で通るかは未検証。ファイルロックの画面は無い。
+PAT の保存と設定画面、ローカル操作、リモートの clone / fetch / pull / push、Git LFS の拡張子追跡と「LFS(未取得)」の表示は殻にある。画面は `App/`。ポインタ、フィルタ、`.gitattributes`、Batch API と basic 転送は `Packages/IOSGitCore`。キーチェーンへの実保存は `App/KeychainPersonalAccessTokenStore.swift`（サービス `jp.tentashiratori.ios-git`、アカウント `github-fine-grained-pat`、この端末だけ）。その PAT での GitHub 認証、iPad での操作、`BGContinuedProcessingTask` の進捗、GitHub の LFS が同じ PAT で通るかは未検証。手確認の手順と実施欄は `docs/verification.md`。ファイルロック、SSH、OAuth、マージ、コンフリクト解決の画面は無い。

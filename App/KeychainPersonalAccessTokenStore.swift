@@ -12,7 +12,7 @@ struct KeychainPersonalAccessTokenStore: PersonalAccessTokenStore {
     private let account = "github-fine-grained-pat"
 
     func save(_ token: String) throws {
-        let normalized = try PersonalAccessTokenStore.normalizedToken(token)
+        let normalized = try Self.normalizedToken(token)
         guard let data = normalized.data(using: .utf8) else {
             throw PersonalAccessTokenStoreError.empty
         }

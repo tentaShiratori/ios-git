@@ -49,7 +49,7 @@ struct LocalRepositoryView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding()
             case .open:
-                openRepository
+                openedRepository
             }
         }
         .navigationTitle(name)
@@ -64,7 +64,7 @@ struct LocalRepositoryView: View {
         )
     }
 
-    private var openRepository: some View {
+    private var openedRepository: some View {
         VStack(spacing: 0) {
             Picker("表示", selection: $screen) {
                 ForEach(Screen.allCases) { item in
