@@ -7,7 +7,7 @@ import SwiftUI
 /// `LocalRepository` に委譲する。著者は、このリポジトリの `user.name` と
 /// `user.email` を commit の前に保存する。未設定のままでは commit しない。
 /// `RepositoryError` のときは ``RepositoryError/displayMessage`` だけを出す。
-/// 修復、再初期化、LFS は出さない。リモートは「リモート」の画面。
+/// 修復と再初期化は出さない。リモートは「リモート」、LFS は「LFS」の画面。
 struct LocalRepositoryView: View {
     let directory: URL
     let name: String
@@ -32,6 +32,7 @@ struct LocalRepositoryView: View {
     @State private var branches: [String] = []
     @State private var currentBranch: String?
     @State private var newBranchName = ""
+    @State private var unfetchedFiles: [LFSUnfetchedFile] = []
 
     var body: some View {
         Group {
@@ -84,6 +85,10 @@ struct LocalRepositoryView: View {
                 branchForm
             case .remote:
                 RemoteOperationsView(directory: directory) {
+                    load(replaceIdentityFields: false)
+                }
+            case .lfs:
+                GitLFSView(directory: directory, unfetchedFiles: unfetchedFiles) {
                     load(replaceIdentityFields: false)
                 }
             }
@@ -451,6 +456,7 @@ struct LocalRepositoryView: View {
         identityConfigured = try trimmed(repository.userName()) != nil
             && trimmed(repository.userEmail()) != nil
         statusEntries = try repository.status().entries
+        unfetchedFiles = try repository.reloadUnfetchedLFSFiles()
         history = try repository.log()
         branches = try repository.localBranches()
         currentBranch = try repository.currentBranch()
@@ -559,6 +565,9 @@ struct LocalRepositoryView: View {
         if entry.hasUnstagedChanges {
             parts.append("未ステージの変更")
         }
+        if let file = unfetchedFiles.first(where: { $0.path == entry.path }) {
+            parts.append(file.displayMessage)
+        }
         return parts.joined(separator: "、")
     }
 
@@ -587,6 +596,7 @@ private enum Screen: String, CaseIterable, Identifiable {
     case diff
     case branches
     case remote
+    case lfs
 
     var id: String { rawValue }
 
@@ -602,6 +612,8 @@ private enum Screen: String, CaseIterable, Identifiable {
             "ブランチ"
         case .remote:
             "リモート"
+        case .lfs:
+            "LFS"
         }
     }
 }

@@ -46,6 +46,24 @@ public enum LFSTransferError: Error, Equatable, Sendable {
 private let lfsMediaType = "application/vnd.git-lfs+json"
 private let lfsBatchLimit = 100
 
+private func lfsBatches(_ pointers: [LFSPointer]) -> [[LFSPointer]] {
+    stride(from: 0, to: pointers.count, by: lfsBatchLimit).map {
+        Array(pointers[$0..<min($0 + lfsBatchLimit, pointers.count)])
+    }
+}
+
+/// 画面と `BGContinuedProcessingTask` が割合を読める一行。`%` は行末。
+private func lfsProgressLine(sending: Bool, completed: Int, total: Int) -> String {
+    let percent: Int
+    if total <= 0 {
+        percent = 0
+    } else {
+        percent = min(100, max(0, completed * 100 / total))
+    }
+    let verb = sending ? "送信" : "取得"
+    return "LFS を\(verb)しています: \(percent)%"
+}
+
 extension LocalRepository {
     /// `treeish` のポインタを取得し、取れたものだけ作業ツリーのポインタを実体に戻す。
     ///
@@ -53,9 +71,15 @@ extension LocalRepository {
     func fetchLFSForWorktree(
         remote: String,
         treeish: String,
-        credentials: CredentialProvider?
+        credentials: CredentialProvider?,
+        progress: @escaping @Sendable (String) -> Void = { _ in }
     ) throws -> [LFSUnfetchedFile] {
-        try downloadLFSObjects(remote: remote, treeish: treeish, credentials: credentials)
+        try downloadLFSObjects(
+            remote: remote,
+            treeish: treeish,
+            credentials: credentials,
+            progress: progress
+        )
         try materializeLFS(treeish: treeish)
         return try unfetchedPointers(in: treeish)
     }
@@ -64,7 +88,8 @@ extension LocalRepository {
     func downloadLFSObjects(
         remote: String,
         treeish: String,
-        credentials: CredentialProvider?
+        credentials: CredentialProvider?,
+        progress: @escaping @Sendable (String) -> Void = { _ in }
     ) throws {
         guard repository.workdirURL != nil else { return }
         guard (try? repository.objectMetadata(of: treeish)) != nil else { return }
@@ -82,7 +107,7 @@ extension LocalRepository {
             auth: basicAuth(credentials: credentials, endpoint: endpoint),
             ref: try currentRef()
         )
-        client.download(missing, into: store)
+        client.download(missing, into: store, progress: progress)
     }
 
     /// 格納にある実体で、作業ツリーがまだそのポインタのパスだけ checkout し直す。
@@ -122,7 +147,8 @@ extension LocalRepository {
     func uploadLFSBeforePush(
         remote: String,
         branch: String,
-        credentials: CredentialProvider?
+        credentials: CredentialProvider?,
+        progress: @escaping @Sendable (String) -> Void = { _ in }
     ) throws {
         let pointers = try pointersBeingPushed(branch: branch, remote: remote)
         guard !pointers.isEmpty else { return }
@@ -141,7 +167,18 @@ extension LocalRepository {
             auth: basicAuth(credentials: credentials, endpoint: endpoint),
             ref: "refs/heads/\(branch)"
         )
-        try client.upload(pointers, from: store)
+        try client.upload(pointers, from: store, progress: progress)
+    }
+
+    /// 作業ツリーがポインタのままの LFS を読み、``unfetchedLFSFiles`` を更新する。
+    ///
+    /// clone と pull は転送のあと自分で載せる。開いたリポジトリの一覧はこれを使う。
+    /// 各要素の ``LFSUnfetchedFile/displayMessage`` は「LFS(未取得)」。
+    @discardableResult
+    public func reloadUnfetchedLFSFiles() throws -> [LFSUnfetchedFile] {
+        let missing = try unfetchedPointers(in: "HEAD")
+        unfetchedLFSFiles = missing
+        return missing
     }
 
     func unfetchedPointers(in treeish: String) throws -> [LFSUnfetchedFile] {
@@ -362,16 +399,33 @@ private final class LFSBatchClient: @unchecked Sendable {
         session.finishTasksAndInvalidate()
     }
 
-    func download(_ pointers: [LFSPointer], into store: LFSObjectStore) {
-        for batch in stride(from: 0, to: pointers.count, by: lfsBatchLimit).map({
-            Array(pointers[$0..<min($0 + lfsBatchLimit, pointers.count)])
-        }) {
+    func download(
+        _ pointers: [LFSPointer],
+        into store: LFSObjectStore,
+        progress: @escaping @Sendable (String) -> Void
+    ) {
+        let total = pointers.count
+        guard total > 0 else { return }
+        var finished = 0
+        let report = {
+            progress(lfsProgressLine(sending: false, completed: finished, total: total))
+        }
+        report()
+        for batch in lfsBatches(pointers) {
             guard let response = try? postBatch(operation: "download", objects: batch),
                   response.transfer == nil || response.transfer == "basic" else {
+                finished += batch.count
+                report()
                 continue
             }
             let expected = Dictionary(uniqueKeysWithValues: batch.map { ($0.oid, $0) })
+            var handled = Set<String>()
             for item in response.objects {
+                handled.insert(item.oid)
+                defer {
+                    finished += 1
+                    report()
+                }
                 guard item.error == nil,
                       let action = item.actions?["download"],
                       let pointer = expected[item.oid],
@@ -388,13 +442,27 @@ private final class LFSBatchClient: @unchecked Sendable {
                       SHA256.hexDigest(of: data) == pointer.oid else { continue }
                 _ = try? store.write(data)
             }
+            let skipped = batch.filter { !handled.contains($0.oid) }.count
+            if skipped > 0 {
+                finished += skipped
+                report()
+            }
         }
     }
 
-    func upload(_ pointers: [LFSPointer], from store: LFSObjectStore) throws {
-        for batch in stride(from: 0, to: pointers.count, by: lfsBatchLimit).map({
-            Array(pointers[$0..<min($0 + lfsBatchLimit, pointers.count)])
-        }) {
+    func upload(
+        _ pointers: [LFSPointer],
+        from store: LFSObjectStore,
+        progress: @escaping @Sendable (String) -> Void
+    ) throws {
+        let total = pointers.count
+        guard total > 0 else { return }
+        var finished = 0
+        let report = {
+            progress(lfsProgressLine(sending: true, completed: finished, total: total))
+        }
+        report()
+        for batch in lfsBatches(pointers) {
             let response: BatchResponse
             do {
                 response = try postBatch(operation: "upload", objects: batch)
@@ -406,38 +474,48 @@ private final class LFSBatchClient: @unchecked Sendable {
             if let transfer = response.transfer, transfer != "basic" {
                 throw LFSTransferError.unsupportedTransfer(transfer)
             }
+            var handled = Set<String>()
             for item in response.objects {
+                handled.insert(item.oid)
                 if let error = item.error {
                     throw LFSTransferError.uploadFailed(oid: item.oid, status: error.code)
                 }
-                guard let action = item.actions?["upload"] else { continue }
-                guard let bytes = try store.read(oid: item.oid) else {
-                    throw LFSTransferError.missingLocalObject(oid: item.oid)
+                if let action = item.actions?["upload"] {
+                    guard let bytes = try store.read(oid: item.oid) else {
+                        throw LFSTransferError.missingLocalObject(oid: item.oid)
+                    }
+                    guard let href = URL(string: action.href) else {
+                        throw LFSTransferError.uploadFailed(oid: item.oid, status: 0)
+                    }
+                    let status: Int
+                    do {
+                        status = try send(
+                            method: "PUT",
+                            url: href,
+                            action: action,
+                            authenticated: item.authenticated,
+                            body: bytes,
+                            bodyType: "application/octet-stream"
+                        ).status
+                    } catch let error as LFSTransferError {
+                        throw error
+                    } catch {
+                        throw LFSTransferError.transportFailed
+                    }
+                    guard (200..<300).contains(status) else {
+                        throw LFSTransferError.uploadFailed(oid: item.oid, status: status)
+                    }
+                    if let verify = item.actions?["verify"] {
+                        try verifyUpload(item, action: verify)
+                    }
                 }
-                guard let href = URL(string: action.href) else {
-                    throw LFSTransferError.uploadFailed(oid: item.oid, status: 0)
-                }
-                let status: Int
-                do {
-                    status = try send(
-                        method: "PUT",
-                        url: href,
-                        action: action,
-                        authenticated: item.authenticated,
-                        body: bytes,
-                        bodyType: "application/octet-stream"
-                    ).status
-                } catch let error as LFSTransferError {
-                    throw error
-                } catch {
-                    throw LFSTransferError.transportFailed
-                }
-                guard (200..<300).contains(status) else {
-                    throw LFSTransferError.uploadFailed(oid: item.oid, status: status)
-                }
-                if let verify = item.actions?["verify"] {
-                    try verifyUpload(item, action: verify)
-                }
+                finished += 1
+                report()
+            }
+            let skipped = batch.filter { !handled.contains($0.oid) }.count
+            if skipped > 0 {
+                finished += skipped
+                report()
             }
         }
     }
