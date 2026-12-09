@@ -18,7 +18,11 @@ swift build
 swift test
 ```
 
-`swift test` が通ること。テストは 1 本で、一時ディレクトリに対して次を確認する。
+`swift test` が通ること。テストは一時ディレクトリに対して行う。アサーションは公開した操作の結果（status、log、diff のテキスト、作業ツリー上のファイル内容、commit の成否）に対して行う。パッケージ内部の私的な状態は見ない。
+
+### GitKit を直接使う土台の確認
+
+1 本。土台と同じ範囲で、GitKit の API をテストから直接呼ぶ。
 
 - `Repository.initialize` でリポジトリを作る
 - ファイルを書き、add する前は status 上で未追跡である
@@ -27,7 +31,13 @@ swift test
 - そのパスで絞った `log` に同じコミットが出る（ファイルが履歴に入っている）
 - commit のあと status はクリーンで、そのパスは未追跡ではない
 
-アサーションは log と status と作業ツリー上のファイル内容に対して行う。パッケージ内部の私的な状態は見ない。
+### アプリが呼ぶローカル操作
+
+`LocalRepository` 経由。著者はリポジトリの `user.name` と `user.email` をテストが明示的に書く。ホストの git 設定（グローバルな `user.name` / `user.email`）や `GIT_AUTHOR_*` / `GIT_COMMITTER_*` には依存しない。
+
+- 未追跡ファイルが status に出る。add するとステージされ、unstage すると再びステージされていない。unstage はインデックスだけを戻し、作業ツリーの内容は残る。追跡済みファイルのステージ済み変更を unstage したときも、作業ツリーは HEAD の内容に戻らない。
+- `user.name` / `user.email` を設定して commit すると、log にメッセージとその著者が出る。どちらかが無い、または空白だけだと commit は失敗し、log は増えない。
+- 変更を commit したあと、前のコミットへの diff にその変更が出る。作業ツリーとインデックスの差分も取れ、ステージするとその差分からは消える。
 
 リモート、認証、LFS はこのコマンドでは確認しない。LFS を Linux で自動確認するときは、公式の lfs-test-server を使う。そのテストはまだない。
 
@@ -47,7 +57,7 @@ swift test
 3. `Packages/IOSGitCore` で `swift build` を実行する。
 4. 同じディレクトリで `swift test` を実行する。
 
-通るのは「コマンド」にある init → add → commit → log の 1 本。lfs-test-server は起動しない。
+`swift test` は「GitKit を直接使う土台の確認」と「アプリが呼ぶローカル操作」の両方を実行する。lfs-test-server は起動しない。
 
 ## iPad で手で確認する項目
 
@@ -69,4 +79,4 @@ Xcode でアプリをビルドし、iPadOS 26 の実機で見る。シミュレ�
 
 ## この土台で未検証のもの
 
-上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test` だけ。CI も同じ 2 コマンドを `swift:6.4.3-noble` で実行する。
+上の「iPad で手で確認する項目」はすべて未検証。Xcode でのビルドも未検証。Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test` だけ。ローカル操作のロジックはそのテストで見る。CI も同じ 2 コマンドを `swift:6.4.3-noble` で実行する。iPad 上での init、status、add、unstage、commit、log、diff は未検証。
