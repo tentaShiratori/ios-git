@@ -4,10 +4,11 @@ import GitKit
 /// アプリが呼ぶローカル git 操作。
 ///
 /// 操作は GitKit 2.21.0 の公開 API（`initialize`、`status`、`add(paths:)`、
-/// `reset(paths:from:)`、`commitDetailed`、`log`、`diff`、`configGet` / `configSet`）
+/// `reset(paths:from:)`、`commitDetailed`、`log`、`diff`、`configGet` / `configSet`、
+/// `localBranches`、`currentBranch()`、`checkoutNewBranch`、`checkout`）
 /// に委譲する。commit の著者は、このリポジトリの `.git/config` にある
 /// `user.name` と `user.email` だけを使う。ホストの環境変数やグローバルな
-/// git 設定は見ない。未設定なら commit しない。
+/// git 設定は見ない。未設定なら commit しない。ブランチの削除とリネームはしない。
 public final class LocalRepository {
     private let repository: Repository
 
@@ -129,6 +130,48 @@ public final class LocalRepository {
         }
     }
 
+    /// ローカルブランチの短い名前。並びは GitKit の `localBranches` と同じ。
+    public func localBranches() throws -> [String] {
+        try repository.localBranches()
+    }
+
+    /// 現在チェックアウトしているローカルブランチの短い名前。
+    /// 未出生の HEAD や detached HEAD では nil。
+    public func currentBranch() throws -> String? {
+        try repository.currentBranch()
+    }
+
+    /// 現在の HEAD から `name` のローカルブランチを作り、そこへ切り替える。
+    ///
+    /// 同名のローカルブランチがあるときはブランチを作らず、HEAD も動かさない。
+    /// 強制で既存ブランチを上書きしない。
+    public func createBranch(_ name: String) throws {
+        if try repository.localBranches().contains(name) {
+            throw LocalGitError.branchAlreadyExists(name: name)
+        }
+        _ = try repository.checkoutNewBranch(
+            name: name,
+            startPoint: "HEAD",
+            force: false
+        )
+    }
+
+    /// ローカルブランチ `name` へ切り替える。
+    ///
+    /// `name` は ``localBranches()`` が返す短い名前。ローカルに無い名前
+    /// （リモートブランチ、タグ、SHA を含む）へは切り替えない。作業ツリーの
+    /// 変更で安全にチェックアウトできないときはエラーで止まり、強制しない。
+    public func switchBranch(to name: String) throws {
+        guard try repository.localBranches().contains(name) else {
+            throw LocalGitError.localBranchNotFound(name: name)
+        }
+        do {
+            try repository.checkout(ref: name)
+        } catch let error as Libgit2Error where error.code == GIT_ECONFLICT.rawValue {
+            throw LocalGitError.checkoutBlockedByLocalChanges(branch: name)
+        }
+    }
+
     private func nonBlankLocalConfig(_ key: String) throws -> String? {
         guard let raw = try repository.configGet(key, scope: .local) else {
             return nil
@@ -146,10 +189,16 @@ public final class LocalRepository {
     }
 }
 
-/// `commit` がリポジトリの著者設定を読めなかったときに投げる。
+/// ローカル操作を、決められた条件で止めるときに投げる。
 public enum LocalGitError: Error, Equatable, Sendable {
     /// `user.name` または `user.email` がリポジトリ設定に無い（空白だけも無い扱い）。
     case commitIdentityNotConfigured(missingName: Bool, missingEmail: Bool)
+    /// 同名のローカルブランチが既にある。作成も切り替えもしていない。
+    case branchAlreadyExists(name: String)
+    /// `name` はローカルブランチではない。切り替えない。
+    case localBranchNotFound(name: String)
+    /// 作業ツリーの変更が安全な切り替えを妨げる。強制チェックアウトはしない。
+    case checkoutBlockedByLocalChanges(branch: String)
 }
 
 /// ``LocalRepository/status()`` の結果。
