@@ -1,0 +1,192 @@
+import Foundation
+import GitKit
+
+/// アプリが呼ぶローカル git 操作。
+///
+/// 操作は GitKit 2.21.0 の公開 API（`initialize`、`status`、`add(paths:)`、
+/// `reset(paths:from:)`、`commitDetailed`、`log`、`diff`、`configGet` / `configSet`）
+/// に委譲する。commit の著者は、このリポジトリの `.git/config` にある
+/// `user.name` と `user.email` だけを使う。ホストの環境変数やグローバルな
+/// git 設定は見ない。未設定なら commit しない。
+public final class LocalRepository {
+    private let repository: Repository
+
+    private init(repository: Repository) {
+        self.repository = repository
+    }
+
+    /// ディレクトリを git リポジトリにする（`git init`）。初期ブランチは `main`。
+    @discardableResult
+    public static func initialize(
+        at directory: URL,
+        initialBranch: String = "main"
+    ) throws -> LocalRepository {
+        let repository = try Repository.initialize(
+            at: directory,
+            initialBranch: initialBranch
+        )
+        return LocalRepository(repository: repository)
+    }
+
+    /// リポジトリ設定の `user.name`。無ければ nil。
+    public func userName() throws -> String? {
+        try repository.configGet("user.name", scope: .local)
+    }
+
+    /// リポジトリ設定の `user.name` を書く。
+    public func setUserName(_ name: String) throws {
+        try repository.configSet("user.name", name, scope: .local)
+    }
+
+    /// リポジトリ設定の `user.email`。無ければ nil。
+    public func userEmail() throws -> String? {
+        try repository.configGet("user.email", scope: .local)
+    }
+
+    /// リポジトリ設定の `user.email` を書く。
+    public func setUserEmail(_ email: String) throws {
+        try repository.configSet("user.email", email, scope: .local)
+    }
+
+    /// 作業ツリーの status。未追跡ファイルを含む。
+    public func status() throws -> RepositoryStatus {
+        let report = try repository.status()
+        let entries = report.entries.map { entry in
+            RepositoryStatus.Entry(
+                path: entry.path,
+                isUntracked: entry.isUntracked,
+                isStaged: entry.indexState != .unchanged && !entry.isConflicted,
+                hasUnstagedChanges: entry.workdirState != .unchanged
+                    && !entry.isUntracked
+                    && !entry.isConflicted
+            )
+        }
+        return RepositoryStatus(entries: entries)
+    }
+
+    /// パスをインデックスに載せる（`git add`）。
+    public func add(paths: [String]) throws {
+        try repository.add(paths: paths)
+    }
+
+    /// パスのインデックスだけを HEAD に戻す（`git reset HEAD -- <paths>`）。
+    ///
+    /// 作業ツリーのファイルは消さないし、中身も戻さない。`paths` が空なら何もしない。
+    public func unstage(paths: [String]) throws {
+        try repository.reset(paths: paths, from: "HEAD")
+    }
+
+    /// インデックスの内容を commit する。
+    ///
+    /// 著者も committer も、リポジトリローカルの `user.name` と `user.email`
+    /// （空白だけは未設定）から作る。どちらかが無ければ ``LocalGitError/commitIdentityNotConfigured(missingName:missingEmail:)``
+    /// を投げ、コミットは作らない。ホストの `GIT_AUTHOR_*` / `GIT_COMMITTER_*` や
+    /// `commit.gpgsign` は使わない。
+    public func commit(message: String) throws -> CommitSummary {
+        let name = try nonBlankLocalConfig("user.name")
+        let email = try nonBlankLocalConfig("user.email")
+        guard let name, let email else {
+            throw LocalGitError.commitIdentityNotConfigured(
+                missingName: name == nil,
+                missingEmail: email == nil
+            )
+        }
+
+        let details = try repository.commitDetailed(
+            message: message,
+            author: Signature(name: name, email: email),
+            allowEmpty: false,
+            env: [:],
+            sign: .noSign
+        )
+        return CommitSummary(
+            sha: details.sha,
+            message: Self.subject(of: message),
+            authorName: details.author.name,
+            authorEmail: details.author.email
+        )
+    }
+
+    /// 新しいコミットから順に履歴を返す。`paths` を渡すとそのパスを変更したコミットだけ。
+    public func log(paths: [String] = []) throws -> [CommitSummary] {
+        try repository.log(LogQuery(paths: paths)).map { entry in
+            CommitSummary(
+                sha: entry.sha,
+                message: entry.subject,
+                authorName: entry.authorName,
+                authorEmail: entry.authorEmail
+            )
+        }
+    }
+
+    /// unified diff のテキスト。変更が無ければ空文字。
+    public func diff(_ request: DiffRequest) throws -> String {
+        switch request {
+        case .worktreeAgainstIndex:
+            return try repository.diff(.workdirVsIndex)
+        case let .commits(from, to):
+            return try repository.diff(.commitVsCommit(from, to))
+        }
+    }
+
+    private func nonBlankLocalConfig(_ key: String) throws -> String? {
+        guard let raw = try repository.configGet(key, scope: .local) else {
+            return nil
+        }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private static func subject(of message: String) -> String {
+        message.split(
+            separator: "\n",
+            maxSplits: 1,
+            omittingEmptySubsequences: false
+        ).first.map(String.init) ?? ""
+    }
+}
+
+/// `commit` がリポジトリの著者設定を読めなかったときに投げる。
+public enum LocalGitError: Error, Equatable, Sendable {
+    /// `user.name` または `user.email` がリポジトリ設定に無い（空白だけも無い扱い）。
+    case commitIdentityNotConfigured(missingName: Bool, missingEmail: Bool)
+}
+
+/// ``LocalRepository/status()`` の結果。
+public struct RepositoryStatus: Equatable, Sendable {
+    /// 1 パス分の状態。
+    public struct Entry: Equatable, Sendable {
+        public let path: String
+        /// インデックスに無く、未追跡。
+        public let isUntracked: Bool
+        /// HEAD とインデックスに差分がある（ステージ済み）。
+        public let isStaged: Bool
+        /// 追跡済みファイルで、インデックスと作業ツリーに差分がある。
+        public let hasUnstagedChanges: Bool
+    }
+
+    public let entries: [Entry]
+
+    /// 変更も未追跡も無い。
+    public var isClean: Bool { entries.isEmpty }
+
+    public func entry(path: String) -> Entry? {
+        entries.first { $0.path == path }
+    }
+}
+
+/// `log` と `commit` が返す、1 コミット分の要約。`message` は件名（先頭行）。
+public struct CommitSummary: Equatable, Sendable {
+    public let sha: String
+    public let message: String
+    public let authorName: String
+    public let authorEmail: String
+}
+
+/// ``LocalRepository/diff(_:)`` が比べる対象。
+public enum DiffRequest: Sendable, Equatable {
+    /// 作業ツリーとインデックス（`git diff`）。
+    case worktreeAgainstIndex
+    /// 2 つのコミット（`git diff <from> <to>`）。SHA でも `HEAD~1` のような指定でもよい。
+    case commits(from: String, to: String)
+}
