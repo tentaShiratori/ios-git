@@ -19,7 +19,6 @@ struct DocumentsFolderListView: View {
                         Button("設定") {
                             isPresentingSettings = true
                         }
-                        .e2eToolbarTestId("documents.settings")
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Button("clone") {

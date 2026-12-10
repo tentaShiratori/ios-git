@@ -24,7 +24,7 @@ swift build
 swift test
 ```
 
-iPad シミュレータの画面操作は `e2e/`。Node はリポジトリ直下の `mise.toml`（`node = "24"`）。手順は `docs/verification.md` の「iPad シミュレータの E2E」。モデルは使わない。CI には入れない。実機の iPad はこのテストでは見ない。
+iPad シミュレータの画面操作は `e2e/`。Node はリポジトリ直下の `mise.toml`（`node = "24"`）。手順は `docs/verification.md` の「iPad シミュレータの E2E」。モデルは使わない。CI には入れない。実機の iPad はこのテストでは見ない。PAT の保存と削除は手確認のままで、この E2E には入れない。
 
 確認に使ったツールチェーンは Swift 6.4.2 と、CI イメージと同じ Swift 6.4.3。パッケージの `swift-tools-version` は 6.2。iPadOS 26 は SwiftPM では `.iOS(.v26)` と書き、これを書けるのは tools version 6.2 以降だから。GitKit 自身の tools version は 6.1 のまま。ピンは 2.20.1。2.21.0 の `PrivateIndex.refresh` は Xcode 26.3（Swift 6.2.3）が型推論できず、Intel Mac では 26.4 以降の Xcode を入れられない（macOS 26.2 以上が要る）。
 

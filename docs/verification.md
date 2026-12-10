@@ -2,7 +2,7 @@
 
 Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には、ローカル操作、壊れたリポジトリ、メモリ上の PAT 保存と、保存した PAT から作った `CredentialProvider` が `Credentials.token` を返すこと、`file://` の bare に対する clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送を含む。設定画面、キーチェーンへの実保存、GitHub への認証、本物の GitHub の git と LFS、実機の操作は、下の「iPad で上から順に確認する」で手で見る。実施日、iPadOS の版、合否、メモの欄がある。実施するのはオーナー。
 
-iPad シミュレータ上の画面操作は、下の「iPad シミュレータの E2E」で `e2e/` が自動確認する。対象は節 3 のローカル操作（フォルダ作成と git init、status、add / unstage、commit、log、diff、ブランチの作成と切り替え、PAT の保存と削除）だけ。clone / push と LFS は含まない。実機の iPad は見ない。手確認の表の「結果」は、この E2E が通っても書き換えない。
+iPad シミュレータ上の画面操作は、下の「iPad シミュレータの E2E」で `e2e/` が自動確認する。対象は節 3 のローカル操作（フォルダ作成と git init、status、add / unstage、commit、log、diff、ブランチの作成と切り替え）だけ。PAT の保存と削除は手確認のまま。理由は同じ節に書く。clone / push と LFS は含まない。実機の iPad は見ない。手確認の表の「結果」は、この E2E が通っても書き換えない。
 
 ## Linux
 
@@ -213,17 +213,16 @@ npx e2e run --device 'iPad Pro 13-inch (M5)'
 | `log.e2e.ts` | 3.10。空なら「履歴がありません」。コミット後は件名と `著者名 <email>` |
 | `diff.e2e.ts` | 3.11 の「作業ツリー」。コミットしたあと作業ツリーを変えると、その差分が出る |
 | `branch.e2e.ts` | 3.12 の作成（作ったブランチが現在になる）と 3.13 の切り替え（履歴が元のブランチに戻る） |
-| `pat.e2e.ts` | 3.17 と 3.19。保存すると「保存済み」だけで、起動し直しても残る。削除すると入力欄に戻る。トークン文字列は画面に出ない。この Intel Mac（Xcode 26.3、agent-device 0.21.45）では `SecureField` への `fill` がランナーを落とすので、このファイルは通らない。下にエラーを書く |
 
-見ない行は、3.1、3.2、3.4、3.5、3.6、3.9、3.11 のコミット同士の比較、3.12 の同名、3.13 の作業ツリーに変更があるときの拒否、3.14 から 3.16、3.18 の実機キーチェーン、3.20 から 3.23、節 4 以降。3.18 に近い再起動はシミュレータのキーチェーンで `pat.e2e.ts` が見る予定だった。実機でキーチェーンが残るかは、このコマンドでは分からない。
+見ない行は、3.1、3.2、3.4、3.5、3.6、3.9、3.11 のコミット同士の比較、3.12 の同名、3.13 の作業ツリーに変更があるときの拒否、3.14 から 3.16、3.17 から 3.19、3.20 から 3.23、節 4 以降。実機でキーチェーンが残るかは、このコマンドでは分からない。
 
-`pat.e2e.ts` は、設定の `SecureField` に `fill` した瞬間に失敗する。ランナーは文字を入れ終えたあと XCTest の失敗を記録して終了し、応答が届かない。2026-12-10 に iPad Pro 13-inch (M5) / iPadOS 26.3.1 で出た文言は次のとおり。
+PAT の保存と削除（3.17、3.18、3.19）は手確認の表に残し、この E2E には入れない。agent-device 0.21.45 は、`SecureField` に `fill` すると XCUITest ランナーを落とす。2026-12-10、iPad Pro 13-inch (M5) / iPadOS 26.3.1 / Xcode 26.3 で、文字を入れ終えたあとランナーが XCTest の失敗を記録して終了し、応答が届かなかった。
 
 ```text
 ENGINE_FAILURE: perform fill failed: Runner command "type" lost its transport response and the status probe failed, so agent-device invalidated the runner session instead of replaying the command.
 ```
 
-同じ日の `npx e2e run` では、この 2 件以外の 11 件は通った。`TextField` への `fill` は通る。別のドライバには切り替えない。
+シミュレータのログは `AGENT_DEVICE_RUNNER_SEND_FAILED=POSIXErrorCode(rawValue: 89)`。`TextField` への `fill` は通る。別のドライバには切り替えない。agent-device が `SecureField` を落とさなくなったら、別の issue で E2E に戻す。
 
 ## 実施記録
 
@@ -319,7 +318,7 @@ Xcode がパッケージ解決を終えるまで待つ。ネットワークが�
 
 #### 設定とキーチェーン
 
-一覧の「設定」。保存先はキーチェーン（サービス `jp.tentashiratori.ios-git`、アカウント `github-fine-grained-pat`、この端末だけ、iCloud には同期しない）。
+一覧の「設定」。保存先はキーチェーン（サービス `jp.tentashiratori.ios-git`、アカウント `github-fine-grained-pat`、この端末だけ、iCloud には同期しない）。3.17 から 3.19 はシミュレータの E2E に入れない。理由は「iPad シミュレータの E2E」。agent-device が `SecureField` を落とさなくなったら、別の issue で戻す。
 
 | ID | 確認 | 結果 | メモ |
 | --- | --- | --- | --- |
