@@ -23,3 +23,5 @@ swift test
 ```
 
 この確認は iPad 上の動作を含まない。
+
+iPad シミュレータの画面操作は [`e2e/`](e2e)。Node はリポジトリ直下の `mise.toml`。回し方は [`docs/verification.md`](docs/verification.md) の「iPad シミュレータの E2E」。実機は見ない。

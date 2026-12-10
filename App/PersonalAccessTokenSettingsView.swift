@@ -20,15 +20,21 @@ struct PersonalAccessTokenSettingsView: View {
             Form {
                 Section {
                     if isSaved {
-                        LabeledContent("GitHub PAT", value: "保存済み")
+                        LabeledContent("GitHub PAT") {
+                            Text("保存済み")
+                                .e2eTestId("settings.saved")
+                        }
                         Button("削除", role: .destructive) {
                             isConfirmingDelete = true
                         }
+                        .e2eTestId("settings.delete")
                     } else {
                         SecureField("fine-grained PAT", text: $draft)
+                            .e2eTestId("settings.pat")
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                         Button("保存") { save() }
+                            .e2eTestId("settings.save")
                             .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 } footer: {
@@ -56,6 +62,7 @@ struct PersonalAccessTokenSettingsView: View {
                 titleVisibility: .visible
             ) {
                 Button("削除", role: .destructive) { deleteToken() }
+                    .e2eTestId("settings.delete.confirm")
                 Button("キャンセル", role: .cancel) {}
             }
         }

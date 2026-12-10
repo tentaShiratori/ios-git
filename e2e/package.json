@@ -1,0 +1,12 @@
+{
+  "name": "ios-git-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:e2e": "e2e run --device \"iPad Pro 13-inch (M5)\""
+  },
+  "devDependencies": {
+    "@e2e-dev/mobile": "0.13.1",
+    "e2e": "0.26.1"
+  }
+}
