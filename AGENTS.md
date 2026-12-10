@@ -24,6 +24,8 @@ swift build
 swift test
 ```
 
+iPad シミュレータの画面操作は `e2e/`。Node はリポジトリ直下の `mise.toml`（`node = "24"`）。手順は `docs/verification.md` の「iPad シミュレータの E2E」。モデルは使わない。CI には入れない。実機の iPad はこのテストでは見ない。PAT の保存と削除は手確認のままで、この E2E には入れない。
+
 確認に使ったツールチェーンは Swift 6.4.2 と、CI イメージと同じ Swift 6.4.3。パッケージの `swift-tools-version` は 6.2。iPadOS 26 は SwiftPM では `.iOS(.v26)` と書き、これを書けるのは tools version 6.2 以降だから。GitKit 自身の tools version は 6.1 のまま。ピンは 2.20.1。2.21.0 の `PrivateIndex.refresh` は Xcode 26.3（Swift 6.2.3）が型推論できず、Intel Mac では 26.4 以降の Xcode を入れられない（macOS 26.2 以上が要る）。
 
 ### システムパッケージ
@@ -71,11 +73,11 @@ swift build
 
 ## PR に未検証として書くこと
 
-Linux で確認できるのは `Packages/IOSGitCore` の `swift build` と `swift test`、それに XcodeGen 2.49.0 の `xcodegen generate` だけ。次は未検証として PR に書く。iPad で動いたとは書かない。項目の手順と実施欄は `docs/verification.md` の「iPad で上から順に確認する」。結果が未実施のままなら、動いたとは書かない。
+Linux で確認できるのは `Packages/IOSGitCore` の `swift build` と `swift test`、それに XcodeGen 2.49.0 の `xcodegen generate` だけ。次は未検証として PR に書く。実機の iPad で動いたとは書かない。項目の手順と実施欄は `docs/verification.md` の「iPad で上から順に確認する」。結果が未実施のままなら、動いたとは書かない。iPad シミュレータの E2E を手元で走らせたときは、`docs/verification.md` の「iPad シミュレータの E2E」に書いた操作だけを、シミュレータで確認したと書いてよい。
 
-- Xcode でのビルド
-- SwiftUI の UI
-- iPad / iPadOS 上での起動と操作
+- Xcode での実機向けビルドと、実機へのインストール
+- SwiftUI の、E2E が触らない画面（clone、fetch / pull / push、LFS、壊れたリポジトリ）
+- 実機の iPad / iPadOS 上での起動と操作
 - リモートの GitHub 上での clone / fetch / pull / push（`file://` の bare は Linux の `swift test`）
 - 認証のキーチェーンへの実保存、設定画面、GitHub への認証（メモリ上の保存と `CredentialProvider` は Linux の `swift test`）
 - GitHub の LFS が、git と同じ fine-grained PAT で通るか。必要な権限も未検証。Linux で見るのは lfs-test-server への Batch API と basic 転送

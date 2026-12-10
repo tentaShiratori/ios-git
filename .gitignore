@@ -1,6 +1,8 @@
 .build/
 .swiftpm/
 DerivedData/
+node_modules/
+.e2e/
 xcuserdata/
 *.xcuserstate
 *.xcscmblueprint

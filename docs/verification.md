@@ -2,6 +2,8 @@
 
 Linux で自動確認できるのは `Packages/IOSGitCore` の `swift build` / `swift test` と、XcodeGen によるプロジェクトファイルの生成だけ。`swift test` には、ローカル操作、壊れたリポジトリ、メモリ上の PAT 保存と、保存した PAT から作った `CredentialProvider` が `Credentials.token` を返すこと、`file://` の bare に対する clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送を含む。設定画面、キーチェーンへの実保存、GitHub への認証、本物の GitHub の git と LFS、実機の操作は、下の「iPad で上から順に確認する」で手で見る。実施日、iPadOS の版、合否、メモの欄がある。実施するのはオーナー。
 
+iPad シミュレータ上の画面操作は、下の「iPad シミュレータの E2E」で `e2e/` が自動確認する。対象は節 3 のローカル操作（フォルダ作成と git init、status、add / unstage、commit、log、diff、ブランチの作成と切り替え）だけ。PAT の保存と削除は手確認のまま。理由は同じ節に書く。clone / push と LFS は含まない。実機の iPad は見ない。手確認の表の「結果」は、この E2E が通っても書き換えない。
+
 ## Linux
 
 ### 必要なもの
@@ -164,7 +166,63 @@ swift test
 5. lfs-test-server を `127.0.0.1:8080` で起動する。`LFS_ADMINUSER` は `x-access-token`、`LFS_ADMINPASS` は CI 用の固定文字列。コンテンツとメタデータはランナーの一時ディレクトリに置く。待受の確認は bash の `/dev/tcp` で行う。コンテナジョブの既定シェルは `sh` なので、この step は `shell: bash` にする。
 6. `IOSGIT_LFS_TEST_URL`、`IOSGIT_LFS_TEST_USER`、`IOSGIT_LFS_TEST_PASSWORD` をそのサーバーに合わせ、同じディレクトリで `swift test` を実行する。
 
-通るのは init → add → commit → log、Documents のフォルダと git init、ローカル操作、ブランチ、壊れたリポジトリ、メモリ上の PAT 保存と `CredentialProvider`、`file://` の clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送。資格情報の git 側の確認は、テスト自身が 127.0.0.1 で返す 401 だけを見る。本物の GitHub には繋げない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証、GitHub の LFS はここでは見ない。
+通るのは init → add → commit → log、Documents のフォルダと git init、ローカル操作、ブランチ、壊れたリポジトリ、メモリ上の PAT 保存と `CredentialProvider`、`file://` の clone / fetch / pull / push、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送。資格情報の git 側の確認は、テスト自身が 127.0.0.1 で返す 401 だけを見る。本物の GitHub には繋げない。`xcodegen` はこのワークフローでは走らない。キーチェーンと GitHub 認証、GitHub の LFS はここでは見ない。このワークフローに iPad シミュレータの E2E は入れない。macOS ランナーは別の作業にする。
+
+## iPad シミュレータの E2E
+
+`e2e/` のテストは [e2e](https://www.npmjs.com/package/e2e) 0.26.1 と `@e2e-dev/mobile` 0.13.1。モデルも API キーも使わず、`agent.act` は呼ばない。操作と確認は `screen.getByTestId` と `expect`。対象は iPad シミュレータだけ。設定は `e2e/e2e.config.ts` で、デバイス名は `iPad Pro 13-inch (M5)`。実機は XCTest ランナーの署名が要るので、ここでは起動しない。
+
+Node はリポジトリ直下の `mise.toml`（`node = "24"`）と、コミットしてある `mise.lock`。テストの依存は `e2e/package-lock.json`。
+
+作業ツリーにファイルを足す画面は無い。ファイルはファイルアプリから来る想定で、テストは `xcrun simctl get_app_container` でアプリの Documents に書く。clone、push、LFS、壊れたリポジトリ、ファイルアプリ、`BGContinuedProcessingTask` はテストしない。
+
+`.accessibilityIdentifier()` は、テストが触るボタン、入力欄、一覧の行だけに付けてある。
+
+### コマンド
+
+Xcode は `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`。シミュレータの OS は、この Mac では iOS 26.3.1。`xcodebuild -showdestinations` で名前と OS が違うときは、destination の `OS=` をそれに合わせる。デバイス名は `e2e run --device` と同じ `iPad Pro 13-inch (M5)`。署名の設定は変えない。シミュレータ向けビルドは `CODE_SIGNING_ALLOWED=NO`。
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+mise install
+cd e2e
+npm ci
+npx e2e doctor
+cd ..
+xcodebuild -project ios-git.xcodeproj -scheme ios-git -configuration Debug \
+  -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M5),OS=26.3.1' \
+  -derivedDataPath DerivedData \
+  build CODE_SIGNING_ALLOWED=NO
+xcrun simctl boot "iPad Pro 13-inch (M5)" || true
+xcrun simctl bootstatus "iPad Pro 13-inch (M5)"
+xcrun simctl install booted DerivedData/Build/Products/Debug-iphonesimulator/ios-git.app
+cd e2e
+npx e2e run --device 'iPad Pro 13-inch (M5)'
+```
+
+`DerivedData/` は `.gitignore` にある。`npx e2e doctor` は、モデルが無いとき「agent のステップは失敗する」と出す。locator のテストはそのまま走る。
+
+通る操作と、節 3 のどの行に当たるか:
+
+| テスト | 節 3 |
+| --- | --- |
+| `documents-init.e2e.ts` | 3.3 の成功パス。一覧が「git」。コミット前はブランチが無く、「HEAD はブランチを指していません」になる。最初のコミットで `main` ができることは `branch.e2e.ts` が `main` へ戻れることで見る |
+| `status.e2e.ts` | 3.7 の、ファイルを足すとパスと「未追跡」が出るところ |
+| `add-unstage.e2e.ts` | 3.7 の add と unstage。unstage のあとキャプションは「未ステージの変更」で、作業ツリーは HEAD に戻らない |
+| `commit.e2e.ts` | 3.8。著者を保存し、メッセージを入れてコミットすると「変更はありません」 |
+| `log.e2e.ts` | 3.10。空なら「履歴がありません」。コミット後は件名と `著者名 <email>` |
+| `diff.e2e.ts` | 3.11 の「作業ツリー」。コミットしたあと作業ツリーを変えると、その差分が出る |
+| `branch.e2e.ts` | 3.12 の作成（作ったブランチが現在になる）と 3.13 の切り替え（履歴が元のブランチに戻る） |
+
+見ない行は、3.1、3.2、3.4、3.5、3.6、3.9、3.11 のコミット同士の比較、3.12 の同名、3.13 の作業ツリーに変更があるときの拒否、3.14 から 3.16、3.17 から 3.19、3.20 から 3.23、節 4 以降。実機でキーチェーンが残るかは、このコマンドでは分からない。
+
+PAT の保存と削除（3.17、3.18、3.19）は手確認の表に残し、この E2E には入れない。agent-device 0.21.45 は、`SecureField` に `fill` すると XCUITest ランナーを落とす。2026-12-10、iPad Pro 13-inch (M5) / iPadOS 26.3.1 / Xcode 26.3 で、文字を入れ終えたあとランナーが XCTest の失敗を記録して終了し、応答が届かなかった。
+
+```text
+ENGINE_FAILURE: perform fill failed: Runner command "type" lost its transport response and the status probe failed, so agent-device invalidated the runner session instead of replaying the command.
+```
+
+シミュレータのログは `AGENT_DEVICE_RUNNER_SEND_FAILED=POSIXErrorCode(rawValue: 89)`。`TextField` への `fill` は通る。別のドライバには切り替えない。agent-device が `SecureField` を落とさなくなったら、別の issue で E2E に戻す。
 
 ## 実施記録
 
@@ -260,7 +318,7 @@ Xcode がパッケージ解決を終えるまで待つ。ネットワークが�
 
 #### 設定とキーチェーン
 
-一覧の「設定」。保存先はキーチェーン（サービス `jp.tentashiratori.ios-git`、アカウント `github-fine-grained-pat`、この端末だけ、iCloud には同期しない）。
+一覧の「設定」。保存先はキーチェーン（サービス `jp.tentashiratori.ios-git`、アカウント `github-fine-grained-pat`、この端末だけ、iCloud には同期しない）。3.17 から 3.19 はシミュレータの E2E に入れない。理由は「iPad シミュレータの E2E」。agent-device が `SecureField` を落とさなくなったら、別の issue で戻す。
 
 | ID | 確認 | 結果 | メモ |
 | --- | --- | --- | --- |
@@ -382,3 +440,5 @@ Info.plist の `UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` �
 上の節 1 から節 7 は、結果が未実施のままなら、すべて未検証である。Xcode でのビルド、ローカルパッケージの解決、SwiftUI の各画面、iPadOS 26 での起動と操作、ファイルアプリからの Documents 共有、キーチェーンへの実保存と起動し直し、本物の GitHub への認証と clone / fetch / pull / push、fast-forward できない pull の画面、GitHub の LFS とそれに要った fine-grained PAT の権限、拡張子の追記、「LFS(未取得)」の表示、`BGContinuedProcessingTask` の登録と進捗とキャンセル、キャンセルのあと転送がすぐ止まるか、`BGTaskSchedulerPermittedIdentifiers` と `UIBackgroundModes` が実機でどう扱われるか、を含む。iPad で動いたとは、この欄が埋まるまで書かない。
 
 Linux で見るのは `Packages/IOSGitCore` の `swift build` と `swift test`（メモリ上の PAT 保存と、`CredentialProvider` が `Credentials.token` を返すこと、ローカル操作、壊れたリポジトリの型と表示用文言、`file://` の bare に対する clone / fetch / pull / push、127.0.0.1 の 401 に PAT が渡ること、Git LFS のオフライン、lfs-test-server への Batch API と basic 転送、ダウンロード失敗時にポインタが残り `displayMessage` が「LFS(未取得)」であること、開いたあとの `reloadUnfetchedLFSFiles()`、LFS の進捗行が `progress` に渡ること）、それに XcodeGen 2.49.0 の `xcodegen generate` がプロジェクトファイルを書き出すこと。CI は lfs-test-server を立ててから `swift build` と `swift test` を `swift:6.4.3-noble` で実行する。`xcodegen` は CI では走らない。CI は GitHub の git ホストにも GitHub の LFS にも繋げない。SwiftUI のソースは `swift test` に含まれない。
+
+iPad シミュレータの E2E が通しても、上の節 1 から節 7 の実機の行は未検証のままである。E2E が見るのは「iPad シミュレータの E2E」に書いた節 3 の操作だけ。実機の iPad、ファイルアプリ、本物の GitHub、GitHub の LFS、`BGContinuedProcessingTask` は見ない。

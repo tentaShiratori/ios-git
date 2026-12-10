@@ -68,7 +68,7 @@ struct LocalRepositoryView: View {
         VStack(spacing: 0) {
             Picker("表示", selection: $screen) {
                 ForEach(Screen.allCases) { item in
-                    Text(item.title).tag(item)
+                    Text(item.title).tag(item).e2eTestId(item.e2eIdentifier)
                 }
             }
             .pickerStyle(.segmented)
@@ -100,13 +100,16 @@ struct LocalRepositoryView: View {
         List {
             Section {
                 TextField("user.name", text: $userName)
+                    .e2eTestId("repo.user-name")
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 TextField("user.email", text: $userEmail)
+                    .e2eTestId("repo.user-email")
                     .textInputAutocapitalization(.never)
                     .keyboardType(.emailAddress)
                     .autocorrectionDisabled()
                 Button("保存") { saveIdentity() }
+                    .e2eTestId("repo.save-identity")
             } header: {
                 Text("著者")
             } footer: {
@@ -115,8 +118,10 @@ struct LocalRepositoryView: View {
 
             Section {
                 TextField("メッセージ", text: $commitMessage, axis: .vertical)
+                    .e2eTestId("repo.commit-message")
                     .lineLimit(3...6)
                 Button("コミット") { commit() }
+                    .e2eTestId("repo.commit")
                     .disabled(trimmed(commitMessage) == nil)
             } header: {
                 Text("コミット")
@@ -125,19 +130,24 @@ struct LocalRepositoryView: View {
             Section {
                 if statusEntries.isEmpty {
                     Text("変更はありません")
+                        .e2eTestId("repo.status.empty")
                 } else {
                     ForEach(statusEntries, id: \.path) { entry in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(entry.path)
+                                .e2eTestId("repo.status.path.\(entry.path)")
                             Text(statusCaption(entry))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .e2eTestId("repo.status.caption.\(entry.path)")
                             HStack {
                                 if entry.isUntracked || entry.hasUnstagedChanges {
                                     Button("add") { add(path: entry.path) }
+                                        .e2eTestId("repo.status.add.\(entry.path)")
                                 }
                                 if entry.isStaged {
                                     Button("unstage") { unstage(path: entry.path) }
+                                        .e2eTestId("repo.status.unstage.\(entry.path)")
                                 }
                             }
                             .buttonStyle(.borderless)
@@ -154,14 +164,17 @@ struct LocalRepositoryView: View {
         Group {
             if history.isEmpty {
                 Text("履歴がありません")
+                    .e2eTestId("repo.log.empty")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List(history, id: \.sha) { commit in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(commit.message)
+                            .e2eTestId("repo.log.entry.\(commit.message)")
                         Text("\(commit.authorName) <\(commit.authorEmail)>")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .e2eTestId("repo.log.author.\(commit.message)")
                         Text(String(commit.sha.prefix(7)))
                             .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
@@ -241,6 +254,7 @@ struct LocalRepositoryView: View {
     private var diffTextView: some View {
         ScrollView([.horizontal, .vertical]) {
             Text(diffText.isEmpty ? "差分はありません" : diffText)
+                .e2eTestId("repo.diff.text")
                 .font(.system(.footnote, design: .monospaced))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: true, vertical: false)
@@ -253,9 +267,11 @@ struct LocalRepositoryView: View {
         List {
             Section {
                 TextField("ブランチ名", text: $newBranchName)
+                    .e2eTestId("repo.branch.name")
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button("作成") { createBranch() }
+                    .e2eTestId("repo.branch.create")
                     .disabled(trimmed(newBranchName) == nil)
             } header: {
                 Text("新しいブランチ")
@@ -266,17 +282,21 @@ struct LocalRepositoryView: View {
             Section {
                 if branches.isEmpty {
                     Text("ブランチはありません")
+                        .e2eTestId("repo.branch.empty")
                 } else {
                     ForEach(branches, id: \.self) { branch in
                         HStack {
                             Text(branch)
+                                .e2eTestId("repo.branch.\(branch)")
                             Spacer()
                             if branch == currentBranch {
                                 Image(systemName: "checkmark")
                                 Text("現在")
                                     .foregroundStyle(.secondary)
+                                    .e2eTestId("repo.branch.current.\(branch)")
                             } else {
                                 Button("切り替え") { switchBranch(to: branch) }
+                                    .e2eTestId("repo.branch.switch.\(branch)")
                                     .buttonStyle(.borderless)
                             }
                         }
@@ -284,6 +304,7 @@ struct LocalRepositoryView: View {
                 }
             } header: {
                 Text(currentBranchLabel)
+                    .e2eTestId("repo.branch.head")
             }
         }
     }
@@ -614,6 +635,16 @@ private enum Screen: String, CaseIterable, Identifiable {
             "リモート"
         case .lfs:
             "LFS"
+        }
+    }
+
+    /// `e2e/` の `screen.getByTestId` が読む。テストが開く画面だけ。
+    var e2eIdentifier: String? {
+        switch self {
+        case .status, .log, .diff, .branches:
+            "repo.screen.\(rawValue)"
+        case .remote, .lfs:
+            nil
         }
     }
 }

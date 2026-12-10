@@ -29,6 +29,7 @@ struct DocumentsFolderListView: View {
                         Button("新規") {
                             isPresentingNewFolder = true
                         }
+                        .e2eToolbarTestId("documents.new-folder")
                     }
                 }
                 .refreshable { reload() }
@@ -65,6 +66,8 @@ struct DocumentsFolderListView: View {
                     systemImage: "folder",
                     description: Text("新規フォルダを作ると、その場で git init します。GitHub の HTTPS URL からは clone できます。")
                 )
+                .accessibilityElement(children: .contain)
+                .e2eTestId("documents.empty")
             } else {
                 List(folders) { folder in
                     if opensRepository(folder) {
@@ -93,9 +96,11 @@ struct DocumentsFolderListView: View {
             Image(systemName: folder.isRepository ? "folder.fill" : "folder")
             VStack(alignment: .leading, spacing: 2) {
                 Text(folder.name)
+                    .e2eTestId("documents.folder.\(folder.name)")
                 Text(caption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .e2eTestId("documents.folder-caption.\(folder.name)")
             }
         }
     }
@@ -149,6 +154,7 @@ private struct NewRepositoryFolderView: View {
         NavigationStack {
             Form {
                 TextField("フォルダ名", text: $name)
+                    .e2eTestId("new-folder.name")
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Text("作成すると、このフォルダで git init します。")
@@ -163,6 +169,7 @@ private struct NewRepositoryFolderView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("作成して git init") { submit() }
+                        .e2eToolbarTestId("new-folder.create")
                         .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
